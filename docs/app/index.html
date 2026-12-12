@@ -63,6 +63,7 @@ input[type=text],input[type=search],input[type=password]{min-height:44px;border:
     <button type="button" role="tab" id="tStk" aria-selected="false">Shares you hold directly</button>
     <button type="button" id="sample" disabled>Loading fund data…</button>
   </div>
+  <p class="msg" id="sampleMsg" aria-live="polite" style="margin:0 0 12px"></p>
   <div class="panel" id="pSearch">
     <div class="row"><input type="search" id="q" placeholder="Type a fund name, e.g. parag parikh flexi" aria-label="Search funds" autocomplete="off"></div>
     <ul class="res" id="results"></ul>
@@ -750,8 +751,16 @@ async function boot() {
   $('#casGo').addEventListener('click', readCAS);
   $('#csvFile').addEventListener('change', readCSV);
   $('#sample').disabled = false; $('#sample').textContent = 'Load a sample portfolio';
-  $('#sample').addEventListener('click', () => { P = SAMPLE.map(c => ({code: c, value: 100000, src: 'sample'})); WI = {}; save(); refresh(); });
-  $('#clearAll').addEventListener('click', () => { P = []; DS = []; WI = {}; save(); refresh(); });
+  $('#sample').addEventListener('click', () => {
+    const same = P.length === SAMPLE.length && P.every((p, i) => p.code === SAMPLE[i] && p.value === 100000) && !DS.length;
+    P = SAMPLE.map(c => ({code: c, value: 100000, src: 'sample'})); DS = []; WI = {}; save(); refresh();
+    const m = $('#sampleMsg'); m.className = 'msg';
+    m.textContent = same ? 'The sample portfolio is already loaded: 10 funds, ₹1,00,000 each. Scroll down for the analysis, or press Clear all to start with your own funds.'
+                         : 'Sample portfolio loaded: 10 funds, ₹1,00,000 each. Your earlier funds were replaced. The analysis is below.';
+    m.animate([{background: 'color-mix(in srgb, var(--blue) 18%, transparent)'}, {background: 'transparent'}], {duration: 1800});
+    setTimeout(() => $('#tHold').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}), 600);
+  });
+  $('#clearAll').addEventListener('click', () => { P = []; DS = []; WI = {}; save(); refresh(); $('#sampleMsg').textContent = ''; });
   $('#sq2').addEventListener('input', renderStockResults);
   $('#stkFile').addEventListener('change', readStockCSV);
   $('#pdfBtn').addEventListener('click', pdfReport);

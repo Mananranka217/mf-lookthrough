@@ -96,12 +96,16 @@ for f in sorted(glob.glob("data/navhist/20*.txt")):
     for c, (d, v) in last.items():
         navm[c][ym] = v
 months = sorted(set(months))
-latest_date = max(dt.datetime.strptime(s["d"], "%d-%b-%Y") for s in schemes)
+from collections import Counter
+dates_seen = Counter(s["d"] for s in schemes)
+latest_date = dt.datetime.strptime(dates_seen.most_common(1)[0][0], "%d-%b-%Y")   # the date most schemes report
 labels = months + [latest_date.strftime("%Y-%m-%d")]
 by_code = {s["c"]: s for s in schemes}
+def fresh(s):  # use a scheme's latest NAV if it is within a week of the common date
+    return abs((dt.datetime.strptime(s["d"], "%d-%b-%Y") - latest_date).days) <= 7
 nav_out = {}
 for c in need:
-    row = [navm[c].get(m) for m in months] + [by_code[c]["v"] if c in by_code and by_code[c]["d"] == latest_date.strftime("%d-%b-%Y") else None]
+    row = [navm[c].get(m) for m in months] + [by_code[c]["v"] if c in by_code and fresh(by_code[c]) else None]
     if sum(v is not None for v in row) >= 2:
         nav_out[str(c)] = [round(v, 4) if v is not None else None for v in row]
 print("nav series:", len(nav_out), "months:", len(labels))

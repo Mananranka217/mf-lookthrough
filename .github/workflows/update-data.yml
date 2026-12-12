@@ -1,0 +1,55 @@
+name: Update fund data
+
+# Every night at 23:45 IST (AMFI publishes the day's NAVs by about 23:00).
+# The same run picks up last month's fund-house portfolios once they are published (usually by the 10th)
+# and AMFI's half-yearly market-cap list in January and July. Nothing to do by hand.
+on:
+  schedule:
+    - cron: "15 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install openpyxl
+
+      - name: Refresh NAVs, holdings and market-cap classes
+        run: python scripts/update_data.py
+
+      - name: Commit changed data
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/app/data scripts/cache/mcap.json scripts/cache/ter.json
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No data changes today."
+          else
+            git commit -m "Data update $(TZ=Asia/Kolkata date +%Y-%m-%d)"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Rebuild the GitHub Pages site
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages rebuild request failed; the next push will redeploy."

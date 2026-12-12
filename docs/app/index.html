@@ -18,6 +18,7 @@ p{margin:0 0 12px;max-width:70ch}.mut{color:var(--mut)}.small{font-size:14px}
 .band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-size:14px;color:var(--mut);font-weight:600}
 button,input,select{font:inherit;font-size:16px;color:inherit}button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 input[type=text],input[type=search],input[type=password]{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
 .pill{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;background:var(--soft);white-space:nowrap}.pill.ok{background:color-mix(in srgb,var(--green) 18%,transparent)}.pill.ix{background:color-mix(in srgb,var(--blue) 15%,transparent)}.pill.no{background:color-mix(in srgb,var(--amber) 25%,transparent)}
@@ -59,7 +60,8 @@ input[type=text],input[type=search],input[type=password]{min-height:44px;border:
     <button type="button" role="tab" id="tSearch" aria-selected="true">Search and add</button>
     <button type="button" role="tab" id="tCas" aria-selected="false">Upload CAS statement</button>
     <button type="button" role="tab" id="tCsv" aria-selected="false">Import CSV</button>
-    <button type="button" id="sample">Load a sample portfolio</button>
+    <button type="button" role="tab" id="tStk" aria-selected="false">Shares you hold directly</button>
+    <button type="button" id="sample" disabled>Loading fund data…</button>
   </div>
   <div class="panel" id="pSearch">
     <div class="row"><input type="search" id="q" placeholder="Type a fund name, e.g. parag parikh flexi" aria-label="Search funds" autocomplete="off"></div>
@@ -82,7 +84,17 @@ input[type=text],input[type=search],input[type=password]{min-height:44px;border:
     <p class="msg" id="csvMsg" aria-live="polite"></p>
   </div>
 
+  <div class="panel hide" id="pStk">
+    <p>Add shares you own in your demat account, so the look-through shows your total exposure: HDFC Bank through funds plus HDFC Bank held directly.</p>
+    <div class="row"><input type="search" id="sq2" placeholder="Search a company or NSE symbol, e.g. hdfcbank" aria-label="Search companies" autocomplete="off"></div>
+    <ul class="res" id="sres"></ul>
+    <p style="margin:16px 0 6px">Or import your holdings CSV from Zerodha Console, Groww, Upstox or a spreadsheet (needs a symbol, ISIN or name column and a current value column, or quantity and price).</p>
+    <div class="drop"><input type="file" id="stkFile" accept=".csv,text/csv" aria-label="Stock holdings CSV"></div>
+    <p class="msg" id="stkMsg" aria-live="polite"></p>
+  </div>
+
   <div class="scroll" style="margin-top:22px"><table class="hold stack" id="tHold"><thead><tr><th>Fund</th><th>Data</th><th>Value (₹)</th><th>Share</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="scroll" id="dWrap" style="margin-top:14px"><table class="hold stack" id="tDirect"><thead><tr><th>Shares held directly</th><th>Cap</th><th>Value (₹)</th><th>Share</th><th></th></tr></thead><tbody></tbody></table></div>
   <div class="row" style="justify-content:space-between;margin-top:12px"><span id="holdTotal" style="font-weight:800;font-size:20px"></span><button type="button" id="clearAll">Clear all</button></div>
   <p class="small mut" style="margin-top:8px">Your funds are saved only in this browser so the page remembers them next time.</p>
 </div></section>
@@ -112,7 +124,8 @@ td.nm{white-space:normal;min-width:180px}
     <div><h2>What the look-through covers</h2>
       <div class="cov" id="covBar"></div><div class="key" id="covKey"></div>
       <p class="small mut" id="covNote"></p></div>
-    <div class="notes" style="background:var(--bg)"><h3 style="margin-bottom:12px">What stands out</h3><ol id="notes"></ol></div>
+    <div class="notes" style="background:var(--bg)"><h3 style="margin-bottom:12px">What stands out</h3><ol id="notes"></ol>
+      <div class="row" style="margin-top:8px"><button type="button" class="pri" id="pdfBtn">Download PDF report</button><span class="small mut" id="pdfMsg"></span></div></div>
   </div></section>
 
   <section class="band exp"><div class="in">
@@ -136,6 +149,15 @@ td.nm{white-space:normal;min-width:180px}
     <div class="two" style="margin-top:22px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)"><div class="scroll"><div class="hm" id="heat"></div></div><div class="pair" id="pair"></div></div>
   </div></section>
 
+
+  <section class="band" style="background:var(--soft)" id="chg"><div class="in">
+    <h2>What your funds bought and sold</h2>
+    <p class="mut" style="margin-top:10px" id="chgNote"></p>
+    <div class="two" style="margin-top:18px">
+      <div><h3>Your exposure, before and after the fund managers traded</h3><div class="scroll"><table class="stack" id="tChg"><thead><tr><th>Stock</th><th>Before</th><th>After</th><th>Change</th><th>₹ change</th></tr></thead><tbody></tbody></table></div></div>
+      <div><h3>Inside one fund</h3><div class="row" style="margin:10px 0"><select id="chgFund" aria-label="Choose a fund" style="min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);flex:1 1 240px"></select></div><div id="chgOne"></div></div>
+    </div>
+  </div></section>
   <section class="band perf"><div class="in">
     <h2>Returns and risk</h2>
     <p class="mut" style="margin-top:10px" id="perfNote">Based on month-end NAVs of each fund's growth option. Benchmark: Nifty 50 total return, through the UTI Nifty 50 Index Fund.</p>
@@ -145,17 +167,26 @@ td.nm{white-space:normal;min-width:180px}
     <div class="scroll" style="margin-top:18px"><table id="tPerf"><thead><tr><th>Fund</th><th>Value</th><th>1Y</th><th>3Y</th><th>5Y</th><th>Volatility</th><th>Max fall</th><th>Your XIRR</th></tr></thead><tbody></tbody></table></div>
     <p class="small mut" style="margin-top:12px">CAGR (1Y, 3Y, 5Y) is the yearly growth of a lump sum. Volatility uses monthly returns over three years; max fall is the worst drop from a peak over five years, both on month-end NAVs. Your XIRR uses the purchase and redemption dates and amounts in your CAS statement, so it is your actual yearly return; it appears only for funds loaded from a detailed CAS.</p>
   </div></section>
+
+  <section class="band" id="cost"><div class="in">
+    <h2>What your funds cost you</h2>
+    <p class="mut" style="margin-top:10px" id="costNote"></p>
+    <div class="rk" id="crk"></div>
+    <div class="scroll"><table class="stack" id="tCost"><thead><tr><th>Fund</th><th>Plan</th><th>Value</th><th>Expense ratio</th><th>Cost a year</th><th>Direct plan ratio</th><th>Saving a year with Direct</th></tr></thead><tbody></tbody></table></div>
+  </div></section>
+
 </div>
 
 <style>.meth{background:var(--ink);color:var(--bg)}.meth h2{color:var(--bg)}.meth a{color:inherit}.meth .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;margin-top:22px}.meth p{opacity:.88;font-size:15px}</style>
 <section class="band meth"><div class="in">
   <h2>Data and limits</h2>
   <div class="grid">
-    <div><h3>Holdings</h3><p>Stock holdings come from fund houses' monthly portfolio disclosures as on 30 November 2026. They currently cover every scheme of PPFAS, Nippon India, DSP and Tata. Index funds and ETFs from any fund house that track the Nifty 50, Next 50, 100, 500, Midcap 150, Smallcap 250, Bank, IT or Sensex use the holdings of a covered fund on the same index. Other funds still count in your total and in returns, but not in the stock look-through.</p></div>
-    <div><h3>Returns and classes</h3><p>NAVs are AMFI data: month-end values from November 2021 and the latest daily NAV (<span id="navd"></span>). Market-cap classes follow AMFI's list for January to June 2026. Industries are AMFI's labels grouped into sectors.</p></div>
+    <div><h3>Holdings</h3><p>Stock holdings come from fund houses' monthly portfolio disclosures as on 30 November 2026. They currently cover every scheme of PPFAS, Nippon India, DSP, Tata and ICICI Prudential, and are refreshed automatically each month. Index funds and ETFs from any fund house that track the Nifty 50, Next 50, 100, 500, Midcap 150, Smallcap 250, Bank, IT or Sensex use the holdings of a covered fund on the same index. Other funds still count in your total and in returns, but not in the stock look-through.</p></div>
+    <div><h3>Returns, classes and costs</h3><p>Expense ratios are AMFI's monthly TER disclosure. Shares you hold directly count in the look-through but not in returns, as the page has no share prices. NAVs are AMFI data: month-end values from November 2021 and the latest daily NAV (<span id="navd"></span>). Market-cap classes follow AMFI's list for January to June 2026. Industries are AMFI's labels grouped into sectors.</p></div>
     <div><h3>Privacy and limits</h3><p>Your statement, password and funds stay in this browser. CAS layouts vary between CAMS and KFintech; if a fund is missed, add it with search. Holdings are a month-end snapshot, and past returns do not predict future ones. This is analysis, not investment advice.</p></div>
   </div>
-  <p style="margin:36px 0 0;padding-top:20px;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent);opacity:1;font-size:16px;max-width:none">Built by Manan Ranka · <a href="https://www.linkedin.com/in/mananranka/" style="font-weight:600">LinkedIn</a></p>
+  <p style="margin:36px 0 0;padding-top:20px;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent);opacity:.85;font-size:14px;max-width:none"><b>Disclaimer:</b> This tool is not registered with or approved by SEBI, and nothing on this page is investment advice or a recommendation to buy, sell or hold any fund or stock. It is for information and education only. Mutual fund investments are subject to market risks; read all scheme-related documents carefully. Data may be delayed or contain errors. Please consult a SEBI-registered investment adviser before making investment decisions.</p>
+  <p style="margin:16px 0 0;opacity:1;font-size:16px;max-width:none">Built by Manan Ranka · <a href="https://www.linkedin.com/in/mananranka/" style="font-weight:600">LinkedIn</a></p>
 </div></section>
 
 <script>
@@ -168,6 +199,10 @@ const num = s => parseFloat(String(s).replace(/[₹,\s]/g, '').replace(/^\((.*)\
 const short = n => String(n).replace(/ Ltd\.?$| Limited$/i, '').replace(/\s+/g, ' ').trim();
 const KEY = 'lookthrough-universal-v1';
 let SCH = {}, ROWS = [], AMCS = [], CATS = [], NAV = null, H = null, P = [], showAll = false, pairSel = null;
+let EQ = [], EQI = {}, DS = [], WI = {}, SIB = {}, chgSel = null, SCHT = '';
+const KEY2 = 'lookthrough-direct-stocks-v1', KEY3 = 'lookthrough-whatif-v1';
+// stock info: [name, cap, sector, industry]; falls back to AMFI's company list for shares held directly
+const SI = i => H.stocks[i] || (EQI[i] ? [EQI[i][1], EQI[i][2], EQI[i][4] || 'Unclassified', EQI[i][5] || ''] : [i, 'New listing', 'Unclassified', '']);
 
 /* ---------- data ---------- */
 async function getJSON(url, label) {
@@ -185,10 +220,10 @@ function coverage(s) {
 function label(s) { return `${s.n} · ${s.p === 'D' ? 'Direct' : 'Regular'} · ${s.o}`; }
 
 /* ---------- state ---------- */
-function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); localStorage.setItem(KEY2, JSON.stringify(DS)); localStorage.setItem(KEY3, JSON.stringify(WI)); } catch (e) {} }
 function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
 function addFund(code, value, extra = {}) {
-  const ex = P.find(p => p.code === code && !extra.txns);
+  const ex = P.find(p => p.code === code && !extra.txns && !extra.units && !p.units);
   if (ex) { ex.value += value; return; }
   P.push({code, value, ...extra});
 }
@@ -271,11 +306,15 @@ async function readCAS() {
     let added = 0, skipped = 0, zero = 0, tx = 0;
     for (const x of funds) {
       const code = byIsin[x.isin];
-      let v = x.value; const s = code && sch(code);
-      if ((v == null || !isFinite(v)) && x.units != null && s) v = x.units * s.v;
+      const s = code && sch(code);
       if (!code) { skipped++; continue; }
+      // value at today's NAV when the statement gives units; keep the statement's own value for reference
+      const today = x.units != null && s && s.v ? x.units * s.v : null;
+      const v = today ?? x.value;
       if (!v || v <= 0) { zero++; continue; }
-      addFund(code, v, x.txns.length ? {txns: x.txns, asof: (date || new Date()).getTime(), src: 'cas'} : {src: 'cas'});
+      const extra = {src: 'cas', units: x.units, stmt: x.value, stmtDate: date ? date.getTime() : null};
+      if (x.txns.length) { extra.txns = x.txns; extra.asof = today != null ? ldate(LBL()[LBL().length - 1]).getTime() : (date || new Date()).getTime(); }
+      addFund(code, v, extra);
       added++; tx += x.txns.length;
     }
     $('#casPw').value = '';
@@ -339,32 +378,39 @@ async function readCSV() {
 function renderHoldings() {
   const tot = P.reduce((a, p) => a + p.value, 0);
   $('#tHold tbody').innerHTML = P.map((p, i) => { const s = sch(p.code); const [k, t] = coverage(s);
-    return `<tr><td class="nm"><b>${esc(s ? s.n : 'Unknown scheme ' + p.code)}</b><div class="small mut">${s ? (s.p === 'D' ? 'Direct' : 'Regular') + ' · ' + esc(s.o) + ' · ' + esc(AMCS[s.m]) : ''}${p.txns ? ' · ' + p.txns.length + ' transactions' : ''}</div></td>
+    return `<tr><td class="nm"><b>${esc(s ? s.n : 'Unknown scheme ' + p.code)}</b><div class="small mut">${s ? (s.p === 'D' ? 'Direct' : 'Regular') + ' · ' + esc(s.o) + ' · ' + esc(AMCS[s.m]) : ''}${p.txns ? ' · ' + p.txns.length + ' transactions' : ''}${p.units && s ? `<br>${p.units.toLocaleString('en-IN', {maximumFractionDigits: 3})} units × ₹${s.v} today's NAV${p.stmt ? ` · statement value ${rs(p.stmt)}${p.stmtDate ? ' on ' + new Date(p.stmtDate).toLocaleDateString('en-IN', {day: 'numeric', month: 'short'}) : ''}` : ''}` : ''}</div></td>
       <td><span class="pill ${k}">${esc(t)}</span></td><td><input type="text" inputmode="numeric" data-i="${i}" value="${Math.round(p.value).toLocaleString('en-IN')}" aria-label="Value"></td><td>${pc(tot ? p.value / tot : 0)}</td><td><button type="button" class="x" data-x="${i}" aria-label="Remove">Remove</button></td></tr>`; }).join('') || '<tr><td colspan="5" class="mut">No funds yet.</td></tr>';
-  $('#holdTotal').textContent = P.length ? 'Total ' + rs(tot) : '';
-  $('#tHold').querySelectorAll('input[data-i]').forEach(el => el.addEventListener('change', () => { P[+el.dataset.i].value = Math.max(0, num(el.value) || 0); save(); refresh(); }));
-  $('#tHold').querySelectorAll('button[data-x]').forEach(b => b.addEventListener('click', () => { P.splice(+b.dataset.x, 1); save(); refresh(); }));
+  const dt = DS.reduce((a, d) => a + d.value, 0), all = tot + dt;
+  $('#holdTotal').textContent = P.length || DS.length ? 'Total ' + rs(all) + (dt ? ` (funds ${rs(tot)}, shares ${rs(dt)})` : '') : '';
+  $('#dWrap').classList.toggle('hide', !DS.length);
+  $('#tDirect tbody').innerHTML = DS.map((d, i) => { const st = SI(d.isin); return `<tr><td class="nm"><b>${esc(short(st[0]))}</b><div class="small mut">${esc((EQI[d.isin] || [])[3] || d.isin)}${d.qty ? ' · ' + d.qty + ' shares' : ''}</div></td><td><span class="pill">${esc(st[1])}</span></td><td><input type="text" inputmode="numeric" data-d="${i}" value="${Math.round(d.value).toLocaleString('en-IN')}" aria-label="Value"></td><td>${pc(all ? d.value / all : 0)}</td><td><button type="button" class="x" data-dx="${i}" aria-label="Remove">Remove</button></td></tr>`; }).join('');
+  $('#tDirect').querySelectorAll('input[data-d]').forEach(el => el.addEventListener('change', () => { DS[+el.dataset.d].value = Math.max(0, num(el.value) || 0); save(); refresh(); }));
+  $('#tDirect').querySelectorAll('button[data-dx]').forEach(b => b.addEventListener('click', () => { DS.splice(+b.dataset.dx, 1); save(); refresh(); }));
+  $('#tHold').querySelectorAll('input[data-i]').forEach(el => el.addEventListener('change', () => { const q = P[+el.dataset.i]; q.value = Math.max(0, num(el.value) || 0); delete q.units; save(); refresh(); }));
+  $('#tHold').querySelectorAll('button[data-x]').forEach(b => b.addEventListener('click', () => { P.splice(+b.dataset.x, 1); WI = {}; save(); refresh(); }));
 }
 
 /* ---------- analysis ---------- */
 const benchW = () => Object.fromEntries(H.ports[H.bench].map(([i, p]) => [i, p / 100]));
-function group(agg, by) { const g = {}; let t = 0; for (const [i, p] of Object.entries(agg)) { const st = H.stocks[i]; const k = by === 'cap' ? st[1] : st[2]; g[k] = (g[k] || 0) + p; t += p; } return {g, t}; }
+function group(agg, by) { const g = {}; let t = 0; for (const [i, p] of Object.entries(agg)) { const st = SI(i); const k = by === 'cap' ? st[1] : st[2]; g[k] = (g[k] || 0) + p; t += p; } return {g, t}; }
 function overlap(a, b) { const m = Object.fromEntries(H.ports[a]); let s = 0; const common = []; for (const [i, p] of H.ports[b]) if (m[i] != null) { s += Math.min(m[i], p); common.push([i, m[i], p]); } common.sort((x, y) => Math.min(y[1], y[2]) - Math.min(x[1], x[2])); return {o: s / 100, common}; }
 function navSeries(code) { const s = sch(code); const g = s && (s.g || s.c); return NAV.nav[String(g)] || null; }
 const LBL = () => NAV.labels;
 const ldate = l => l.length === 7 ? new Date(+l.slice(0, 4), +l.slice(5, 7), 0) : new Date(l + 'T00:00:00');
 
-function analyse() {
-  const tot = P.reduce((a, p) => a + p.value, 0);
-  const funds = P.map(p => ({...p, s: sch(p.code), w: tot ? p.value / tot : 0}));
-  // merge same scheme portfolio for look-through
+function analyse(PP = P, DD = DS, ports = H.ports) {
+  const ftot = PP.reduce((a, p) => a + p.value, 0), dtot = DD.reduce((a, d) => a + d.value, 0), tot = ftot + dtot;
+  const funds = PP.map(p => ({...p, s: sch(p.code), w: tot ? p.value / tot : 0}));
   const agg = {}, by = {}; let covW = 0, debtW = 0, noW = 0;
   for (const f of funds) {
-    const pid = f.s && f.s.h;
-    if (pid) { covW += f.w; for (const [i, p] of H.ports[pid]) { agg[i] = (agg[i] || 0) + f.w * p / 100; (by[i] = by[i] || new Set()).add(f.s.n); } }
+    const pid = f.s && f.s.h, port = pid && (ports[pid] || H.ports[pid]);
+    if (port) { covW += f.w; for (const [i, p] of port) { agg[i] = (agg[i] || 0) + f.w * p / 100; (by[i] = by[i] || new Set()).add(f.s.n); } }
     else if (f.s && f.s.a === 'd') debtW += f.w; else noW += f.w;
   }
-  return {tot, funds, agg, by, covW, debtW, noW};
+  const dirW = tot ? dtot / tot : 0;
+  const dir = new Set();
+  for (const d of DD) { const w = tot ? d.value / tot : 0; agg[d.isin] = (agg[d.isin] || 0) + w; by[d.isin] = by[d.isin] || new Set(); dir.add(d.isin); }
+  return {tot, ftot, dtot, funds, agg, by, dir, covW, debtW, noW, dirW};
 }
 
 function perfOf(series, end, years) {
@@ -382,9 +428,22 @@ function riskOf(series) {
   let pk = 0, mdd = 0; for (let i = 0; i <= n + 1; i++) { const v = series[i]; if (v == null) continue; pk = Math.max(pk, v); mdd = Math.min(mdd, v / pk - 1); }
   return {vol, mdd};
 }
+function alphaOf(series, bser, rf = 0.06) {
+  // 3-year Jensen's alpha from month-end NAVs: CAGR minus (rf + beta x (benchmark CAGR - rf))
+  const L = LBL(); const n = L.length - 2, s0 = n - 36;
+  if (s0 < 0 || series[s0] == null || series[n] == null) return null;
+  const r = [], rb = []; for (let i = s0 + 1; i <= n; i++) if (series[i] != null && series[i - 1] != null && bser[i] != null && bser[i - 1] != null) { r.push(series[i] / series[i - 1] - 1); rb.push(bser[i] / bser[i - 1] - 1); }
+  if (r.length < 30) return null;
+  const m = a => a.reduce((x, y) => x + y, 0) / a.length, mr = m(r), mb = m(rb);
+  let cv = 0, vb = 0; for (let i = 0; i < r.length; i++) { cv += (r[i] - mr) * (rb[i] - mb); vb += (rb[i] - mb) ** 2; }
+  const beta = cv / vb, yrs = (ldate(L[n]) - ldate(L[s0])) / 3.15576e10;
+  const fr = Math.pow(series[n] / series[s0], 1 / yrs) - 1, br = Math.pow(bser[n] / bser[s0], 1 / yrs) - 1;
+  return {alpha: fr - (rf + beta * (br - rf)), beta, fr, br};
+}
 function portIndex(funds) {
   // current mix held from the start: value_t = sum w_i * nav_i(t)/nav_i(0), over funds with a full history
-  const L = LBL(); const withS = funds.map(f => ({w: f.w, s: navSeries(f.code)})).filter(x => x.s && x.s[0] != null && x.s[L.length - 1] != null);
+  const L = LBL(); const ffill = s => { if (!s) return s; let last = null; return s.map(v => v != null ? (last = v) : last); };
+  const withS = funds.map(f => ({w: f.w, s: ffill(navSeries(f.code))})).filter(x => x.s && x.s[0] != null && x.s[L.length - 1] != null);
   const tw = withS.reduce((a, x) => a + x.w, 0); if (!tw) return null;
   const v = L.map((_, t) => withS.reduce((a, x) => a + (x.s[t] != null ? x.w / tw * x.s[t] / x.s[0] : NaN), 0));
   return {v, share: tw};
@@ -400,6 +459,7 @@ function refresh() {
   renderHoldings();
   const A = analyse();
   $('#out').classList.toggle('empty', !A.tot);
+  $('#pdfBtn').disabled = !A.tot;
   if (!A.tot) { $('#headline').textContent = 'See what your mutual funds actually own'; $('#kpis').innerHTML = '<div><b>₹0</b><span>Add a fund to begin</span></div>'; return; }
   const list = Object.entries(A.agg).sort((a, b) => b[1] - a[1]); const eq = list.reduce((a, x) => a + x[1], 0);
   const top10 = list.slice(0, 10).reduce((a, x) => a + x[1], 0); const cap = group(A.agg, 'cap'), sec = group(A.agg, 'sec');
@@ -407,37 +467,47 @@ function refresh() {
   const nFunds = new Set(P.map(p => p.code)).size;
   $('#headline').textContent = list.length ? `${nFunds} fund${nFunds > 1 ? 's' : ''}, ${list.length} stocks, and ${pc(eq ? top10 / eq : 0, 0)} of the equity in just ten` : `${nFunds} fund${nFunds > 1 ? 's' : ''}, but no stock holdings available for them yet`;
   const pi = portIndex(A.funds), bS = NAV.nav[NAV.bench];
-  const kp = [[rs(A.tot), 'across ' + nFunds + ' fund' + (nFunds > 1 ? 's' : '')], [pc(A.covW, 0), 'of your money looked through to stocks']];
+  const kp = [[rs(A.tot), 'across ' + nFunds + ' fund' + (nFunds !== 1 ? 's' : '') + (DS.length ? ' and ' + DS.length + ' share' + (DS.length > 1 ? 's' : '') : '')], [pc(A.covW + A.dirW, 0), 'of your money looked through to stocks']];
   if (list.length) kp.push([list.length, 'different stocks'], [pc(top10 / eq, 0), 'of equity in the ten biggest'], [[cap.g.Large, cap.g.Mid, cap.g.Small].map(x => Math.round((x || 0) / cap.t * 100)).join('/'), '% large / mid / small']);
-  if (most && most[1] > 1) kp.push([short(H.stocks[most[0]][0]), 'held by ' + most[1] + ' of your funds']);
+  if (most && most[1] > 1) kp.push([short(SI(most[0])[0]), 'held by ' + most[1] + ' of your funds']);
   $('#kpis').innerHTML = kp.map(([a, l]) => `<div><b>${esc(a)}</b><span>${esc(l)}</span></div>`).join('');
 
   // coverage
-  const parts = [['Looked through', A.covW, 'var(--blue)'], ['Debt funds', A.debtW, 'var(--mut)'], ['No holdings data yet', A.noW, 'var(--amber)']].filter(x => x[1] > 0.0005);
+  const parts = [['Looked through', A.covW, 'var(--blue)'], ['Shares held directly', A.dirW, 'var(--green)'], ['Debt funds', A.debtW, 'var(--mut)'], ['No holdings data yet', A.noW, 'var(--amber)']].filter(x => x[1] > 0.0005);
   $('#covBar').innerHTML = parts.map(([l, v, c]) => `<i style="width:${(v * 100).toFixed(2)}%;background:${c}" title="${l}"></i>`).join('');
   $('#covKey').innerHTML = parts.map(([l, v, c]) => `<span><i style="background:${c}"></i>${l} ${pc(v, 0)}</span>`).join('');
-  $('#covNote').textContent = A.noW > 0.0005 ? 'Funds without holdings data still count in your total and in returns. Holdings currently cover PPFAS, Nippon India, DSP and Tata schemes, plus index funds of any fund house on the major indices.' : 'Every equity fund you hold has stock-level data.';
+  $('#covNote').textContent = A.noW > 0.0005 ? 'Funds without holdings data still count in your total and in returns. Holdings currently cover PPFAS, Nippon India, DSP, Tata and ICICI Prudential schemes, plus index funds of any fund house on the major indices.' : 'Every equity fund you hold has stock-level data.';
 
   renderNotes(A, list, eq, sec, cap, pi);
   renderExposure(A, eq);
   renderCuts(sec, cap, A);
   renderHeat(A);
   renderPerf(A, pi, bS);
+  renderChanges(A);
+  renderCost(A);
 }
 
 function renderNotes(A, list, eq, sec, cap, pi) {
   const out = [];
   const cov = A.funds.filter(f => f.s && f.s.h);
   const multi = list.filter(([i]) => A.by[i].size >= Math.max(2, Math.ceil(cov.length * 0.5))).slice(0, 3);
-  if (multi.length && cov.length > 1) out.push(`<b>The same stocks keep coming back.</b> ${multi.map(([i, p]) => `${esc(short(H.stocks[i][0]))} is in ${A.by[i].size} of your funds (${pc(p)} of your money, ${rs(p * A.tot)})`).join('; ')}.`);
+  if (multi.length && cov.length > 1) out.push(`<b>The same stocks keep coming back.</b> ${multi.map(([i, p]) => `${esc(short(SI(i)[0]))} is in ${A.by[i].size} of your funds (${pc(p)} of your money, ${rs(p * A.tot)})`).join('; ')}.`);
   let best = null; const pids = [...new Map(cov.map(f => [f.s.h, f])).values()];
   for (let i = 0; i < pids.length; i++) for (let j = i + 1; j < pids.length; j++) { const o = overlap(pids[i].s.h, pids[j].s.h).o; if (!best || o > best[2]) best = [pids[i].s.n, pids[j].s.n, o]; }
   if (best && best[2] > 0.3) out.push(`<b>${esc(best[0])} and ${esc(best[1])} overlap ${pc(best[2], 0)}.</b> Holding both adds little diversification.`);
   if (eq > 0.05) { const bsec = group(benchW(), 'sec'); const t = Object.keys({...sec.g, ...bsec.g}).map(k => [k, (sec.g[k] || 0) / sec.t - (bsec.g[k] || 0) / bsec.t]).sort((a, b) => b[1] - a[1]);
     out.push(`<b>Biggest sector tilt: ${esc(t[0][0])}, ${t[0][1] >= 0 ? '+' : ''}${(t[0][1] * 100).toFixed(1)} points against the Nifty 50.</b> Largest underweight: ${esc(t[t.length - 1][0])}, ${(t[t.length - 1][1] * 100).toFixed(1)} points.`);
-    const ms = ((cap.g.Mid || 0) + (cap.g.Small || 0)) / cap.t; out.push(`<b>${pc(ms, 0)} of your looked-through equity is in mid and small caps.</b> ${ms > 0.4 ? 'Expect bigger swings than the Nifty 50.' : 'Most of it sits in large, established companies.'}`); }
+    const ms = ((cap.g.Mid || 0) + (cap.g.Small || 0)) / cap.t;
+    const bS = NAV.nav[NAV.bench], bIdx = bS.map(x => x / bS[0]);
+    const pc5 = pi ? perfOf(pi.v, 0, 5) : null, bc5 = perfOf(bIdx, 0, 5), pr = pi ? riskOf(pi.v) : null, br = riskOf(bIdx);
+    const perf = pc5 != null && pr && pr.vol != null ? ` Over five years your current mix ${pc5 >= bc5 ? 'has paid' : 'has not paid off'}: a CAGR of ${pc(pc5)} against ${pc(bc5)} for the Nifty 50, with volatility of ${pc(pr.vol)} against ${pc(br.vol)} and a worst fall of ${pc(pr.mdd)} against ${pc(br.mdd)}.` : '';
+    out.push(`<b>${pc(ms, 0)} of your looked-through equity is in mid and small caps.</b>${perf || (ms > 0.4 ? ' Expect bigger swings than the Nifty 50.' : ' Most of it sits in large, established companies.')}`); }
+  { const bS = NAV.nav[NAV.bench]; const seen = new Set(), lag = [];
+    for (const f of A.funds) { if (!f.s || f.s.a !== 'e' || /index|etf|bees/i.test(f.s.n) || seen.has(f.code)) continue; seen.add(f.code); const s = navSeries(f.code); const a = s ? alphaOf(s, bS) : null; if (a && a.alpha < 0) lag.push([f.s.n, a.alpha]); }
+    lag.sort((a, b) => a[1] - b[1]);
+    if (lag.length) out.push(`<b>${lag.slice(0, 4).map(([n, a]) => `${esc(n)} (${pc(a)})`).join(', ')} ${lag.length > 1 ? 'have' : 'has'} negative 3-year alpha.</b> After adjusting for market risk, ${lag.length > 1 ? 'they have' : 'it has'} trailed the Nifty 50. ${lag.length > 1 ? 'These are' : 'This is'} the first to review.`); }
   const reg = A.funds.filter(f => f.s && f.s.p === 'R' && f.s.a !== 'd'); const rw = reg.reduce((a, f) => a + f.w, 0);
-  if (rw > 0.05) out.push(`<b>${pc(rw, 0)} of your money is in Regular plans.</b> Regular plans pay a distributor commission, usually 0.5 to 1.5 points a year more than the same fund's Direct plan.`);
+  if (rw > 0.01) { const C = costOf(P); out.push(`<b>${pc(rw, 0)} of your money is in Regular plans.</b> Their distributor commission costs you about ${rs(C.save)} a year more than the same funds' Direct plans.`); }
   const own = A.funds.filter(f => f.txns && f.txns.length); if (own.length) { const x = xirr(own.flatMap(f => f.txns).concat([[own[0].asof, own.reduce((a, f) => a + f.value, 0)]])); if (x != null) out.push(`<b>Your actual XIRR across funds with transactions is ${pc(x)}.</b> This uses your real purchase dates and amounts from the CAS.`); }
   $('#notes').innerHTML = out.map(x => `<li>${x}</li>`).join('') || '<li>Add more funds to compare them.</li>';
 }
@@ -445,10 +515,10 @@ function renderNotes(A, list, eq, sec, cap, pi) {
 function renderExposure(A, eq) {
   const q = $('#sq').value.trim().toLowerCase(), cf = $('#capf').value, bw = benchW();
   let rows = Object.entries(A.agg).sort((a, b) => b[1] - a[1]); const max = rows.length ? rows[0][1] : 1;
-  if (q) rows = rows.filter(([i]) => H.stocks[i].join(' ').toLowerCase().includes(q)); if (cf) rows = rows.filter(([i]) => H.stocks[i][1] === cf);
+  if (q) rows = rows.filter(([i]) => SI(i).join(' ').toLowerCase().includes(q)); if (cf) rows = rows.filter(([i]) => SI(i)[1] === cf);
   const shown = showAll || q ? rows : rows.slice(0, 25); const scale = Math.max(max, ...shown.map(([i]) => bw[i] || 0));
   const nCov = new Set(A.funds.filter(f => f.s && f.s.h).map(f => f.s.n)).size;
-  $('#tExp tbody').innerHTML = shown.map(([i, p]) => { const s = H.stocks[i]; return `<tr><td class="nm"><b>${esc(short(s[0]))}</b><div class="small mut">${esc(s[3])}</div></td><td><span class="pill">${esc(s[1])}</span></td><td>${esc(s[2])}</td><td title="${esc([...A.by[i]].join(', '))}">${A.by[i].size}/${nCov}</td>
+  $('#tExp tbody').innerHTML = shown.map(([i, p]) => { const s = SI(i); return `<tr><td class="nm"><b>${esc(short(s[0]))}</b><div class="small mut">${esc(s[3])}</div></td><td><span class="pill">${esc(s[1])}</span></td><td>${esc(s[2])}</td><td title="${esc([...A.by[i]].join(', ') + (A.dir.has(i) ? (A.by[i].size ? ', ' : '') + 'held directly' : ''))}">${A.by[i].size}/${nCov}${A.dir.has(i) ? ' + direct' : ''}</td>
     <td class="w"><div class="wb"><i style="width:${(p / scale * 70).toFixed(1)}%"></i>${bw[i] ? `<s style="width:${(bw[i] / scale * 70).toFixed(1)}%"></s>` : ''}<span>${pc(p, 2)}</span></div></td><td>${rs(p * A.tot)}</td><td>${bw[i] ? pc(bw[i], 2) : '–'}</td></tr>`; }).join('') || '<tr><td colspan="7">No stocks to show.</td></tr>';
   $('#more').textContent = showAll ? 'Show top 25' : 'Show all ' + Object.keys(A.agg).length;
   $('#expfoot').textContent = `Equity seen through the funds adds up to ${pc(eq)} of your portfolio. The rest is cash, debt and arbitrage inside funds, debt funds, and funds without holdings data.`;
@@ -481,7 +551,7 @@ function renderHeat(A) {
   if (!pairSel || !F.find(f => f.s.h === pairSel[0]) || !F.find(f => f.s.h === pairSel[1])) pairSel = [best[0], best[1]];
   h.querySelectorAll('.c').forEach(el => { const go = () => { pairSel = [el.dataset.a, el.dataset.b]; renderHeat(A); }; el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
   const nm = pid => F.find(f => f.s.h === pid).s.n; const {o, common} = overlap(pairSel[0], pairSel[1]);
-  $('#pair').innerHTML = `<h3>${esc(nm(pairSel[0]))} × ${esc(nm(pairSel[1]))}</h3><big>${pc(o, 0)}</big><div class="mut">overlap · ${common.length} stocks in common</div><ul>${common.slice(0, 8).map(([i, x, y]) => `<li><span>${esc(short(H.stocks[i][0]))}</span><span class="mut">${x.toFixed(1)}% · ${y.toFixed(1)}%</span></li>`).join('')}</ul>`;
+  $('#pair').innerHTML = `<h3>${esc(nm(pairSel[0]))} × ${esc(nm(pairSel[1]))}</h3><big>${pc(o, 0)}</big><div class="mut">overlap · ${common.length} stocks in common</div><ul>${common.slice(0, 8).map(([i, x, y]) => `<li><span>${esc(short(SI(i)[0]))}</span><span class="mut">${x.toFixed(1)}% · ${y.toFixed(1)}%</span></li>`).join('')}</ul>`;
 }
 
 let chartData = null;
@@ -519,29 +589,177 @@ function drawChart() {
 }
 const ro = new ResizeObserver(() => drawChart()); ro.observe($('#chart'));
 
+/* ---------- costs ---------- */
+function sibling(s) {
+  // the Direct plan of the same scheme and option (falls back to its growth option)
+  if (!s || s.p === 'D') return s;
+  return SIB[s.m + '|' + s.n + '|' + s.o] || SIB[s.m + '|' + s.n + '|G'] || null;
+}
+function costOf(PP = P) {
+  const rows = [];
+  for (const p of PP) { const s = sch(p.code); if (!s) continue; const d = sibling(s);
+    const t = s.t, td = d && d.t, cost = t != null ? p.value * t / 100 : null, save = s.p === 'R' && t != null && td != null ? p.value * (t - td) / 100 : 0;
+    rows.push({p, s, t, td, cost, save}); }
+  const tot = rows.reduce((a, r) => a + r.p.value, 0), known = rows.filter(r => r.cost != null), kv = known.reduce((a, r) => a + r.p.value, 0);
+  const cost = known.reduce((a, r) => a + r.cost, 0), save = rows.reduce((a, r) => a + r.save, 0);
+  return {rows, tot, cost, ter: kv ? cost / kv : null, save, kshare: tot ? kv / tot : 0};
+}
+function renderCost(A) {
+  const C = costOf(P);
+  if (!P.length || !C.rows.length) { $('#cost').classList.add('hide'); return; } $('#cost').classList.remove('hide');
+  const g = 0.12, yrs = 10, fv = r => Math.pow(1 + g - r, yrs);
+  const ten = C.save > 0 ? C.tot * (fv(C.ter - C.save / C.tot) - fv(C.ter)) : 0;
+  $('#crk').innerHTML = [[rs(C.cost), 'paid in fund expenses a year'], [pc(C.ter, 2), 'average expense ratio, weighted by value'],
+    [rs(C.save), 'a year saved by moving Regular plans to Direct'], [ten > 0 ? rs(ten) : '₹0', `more wealth after ${yrs} years if Direct (assumes ${g * 100}% yearly growth)`]]
+    .map(([a, l]) => `<div><b>${a}</b><span>${l}</span></div>`).join('');
+  $('#costNote').textContent = `Expense ratios are the latest monthly figures disclosed to AMFI${H && SCHT ? ' (' + SCHT + ')' : ''}. They are taken out of the fund's NAV every day, so you never see them as a bill.` + (C.kshare < 0.999 ? ` ${pc(1 - C.kshare, 0)} of your money is in funds without a published ratio.` : '');
+  $('#tCost tbody').innerHTML = C.rows.sort((a, b) => (b.cost || 0) - (a.cost || 0)).map(r => `<tr><td class="nm">${esc(r.s.n)}</td><td>${r.s.p === 'D' ? 'Direct' : 'Regular'}</td><td>${rs(r.p.value)}</td><td>${r.t != null ? r.t.toFixed(2) + '%' : '–'}</td><td>${r.cost != null ? rs(r.cost) : '–'}</td><td>${r.s.p === 'R' && r.td != null ? r.td.toFixed(2) + '%' : '–'}</td><td class="${r.save > 0 ? 'pos' : ''}">${r.save > 0 ? rs(r.save) : '–'}</td></tr>`).join('');
+}
+
+/* ---------- portfolio summary (used by the PDF report) ---------- */
+function metrics(PP, DD = DS) {
+  const A = analyse(PP, DD), list = Object.entries(A.agg).sort((a, b) => b[1] - a[1]), eq = list.reduce((a, x) => a + x[1], 0);
+  const cap = group(A.agg, 'cap'), pi = portIndex(A.funds), C = costOf(PP);
+  const pids = [...new Set(A.funds.filter(f => f.s && f.s.h).map(f => f.s.h))]; let mo = 0;
+  for (let i = 0; i < pids.length; i++) for (let j = i + 1; j < pids.length; j++) mo = Math.max(mo, overlap(pids[i], pids[j]).o);
+  const r = pi ? riskOf(pi.v) : {};
+  return {n: new Set(PP.map(p => p.code)).size, tot: A.tot, stocks: list.length, top10: eq ? list.slice(0, 10).reduce((a, x) => a + x[1], 0) / eq : null,
+    eff: eq ? 1 / list.reduce((a, x) => a + (x[1] / eq) ** 2, 0) : null, mo, cap: cap.t ? ['Large', 'Mid', 'Small'].map(k => Math.round((cap.g[k] || 0) / cap.t * 100)).join('/') : '–',
+    c5: pi ? perfOf(pi.v, 0, 5) : null, vol: r.vol, mdd: r.mdd, cost: C.cost, ter: C.ter};
+}
+
+/* ---------- month-to-month changes ---------- */
+function renderChanges(A) {
+  const prev = H.prev || {}; const withPrev = A.funds.filter(f => f.s && f.s.h && prev[f.s.h]);
+  if (!withPrev.length) { $('#chg').classList.add('hide'); return; } $('#chg').classList.remove('hide');
+  const B = analyse(P, DS, {...H.ports, ...Object.fromEntries(withPrev.map(f => [f.s.h, prev[f.s.h]]))});
+  const keys = new Set([...Object.keys(A.agg), ...Object.keys(B.agg)]);
+  const d = [...keys].map(i => [i, B.agg[i] || 0, A.agg[i] || 0]).map(([i, b, a]) => [i, b, a, a - b]).filter(x => Math.abs(x[3]) > 1e-6).sort((x, y) => Math.abs(y[3]) - Math.abs(x[3]));
+  const amcs = [...new Set(withPrev.map(f => f.s.h.split(':')[0]))];
+  const pd = amcs.map(a => (H.prev_as_of || {})[a]).filter(Boolean).sort()[0], cd = H.as_of;
+  const fmt = x => x ? new Date(x + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
+  const entered = d.filter(x => x[1] === 0 && x[2] > 0).length, exited = d.filter(x => x[2] === 0 && x[1] > 0).length;
+  $('#chgNote').textContent = `Comparing your funds' portfolios on ${fmt(pd)} and ${fmt(cd)}, with your money held constant, so every change below is a fund manager's decision. ${withPrev.length} of your ${A.funds.length} funds have both months. Across them, ${entered} stock${entered === 1 ? '' : 's'} entered your portfolio and ${exited} left it.`;
+  $('#tChg tbody').innerHTML = d.slice(0, 15).map(([i, b, a, x]) => `<tr><td class="nm"><b>${esc(short(SI(i)[0]))}</b>${b === 0 ? ' <span class="pill ok">new</span>' : a === 0 ? ' <span class="pill no">exited</span>' : ''}</td><td>${pc(b, 2)}</td><td>${pc(a, 2)}</td><td class="${x > 0 ? 'pos' : 'neg'}">${x > 0 ? '+' : ''}${(x * 100).toFixed(2)} pts</td><td>${x > 0 ? '+' : '−'}${rs(Math.abs(x * A.tot))}</td></tr>`).join('') || '<tr><td colspan="5">No changes.</td></tr>';
+  const sel = $('#chgFund'); const fs = [...new Map(withPrev.map(f => [f.s.h, f])).values()];
+  if (!chgSel || !fs.find(f => f.s.h === chgSel)) chgSel = fs[0].s.h;
+  sel.innerHTML = fs.map(f => `<option value="${esc(f.s.h)}">${esc(f.s.n)}</option>`).join(''); sel.value = chgSel;
+  sel.onchange = () => { chgSel = sel.value; oneFund(); };
+  oneFund();
+  function oneFund() {
+    const c = Object.fromEntries(H.ports[chgSel]), o = Object.fromEntries(prev[chgSel]);
+    const all = [...new Set([...Object.keys(c), ...Object.keys(o)])].map(i => [i, o[i] || 0, c[i] || 0]);
+    const buys = all.filter(x => !x[1] && x[2]).sort((a, b) => b[2] - a[2]), sells = all.filter(x => x[1] && !x[2]).sort((a, b) => b[1] - a[1]);
+    const up = all.filter(x => x[1] && x[2] && x[2] - x[1] > 0.05).sort((a, b) => (b[2] - b[1]) - (a[2] - a[1])), dn = all.filter(x => x[1] && x[2] && x[1] - x[2] > 0.05).sort((a, b) => (b[1] - b[2]) - (a[1] - a[2]));
+    const li = (arr, f) => arr.slice(0, 6).map(x => `<li><span>${esc(short(SI(x[0])[0]))}</span><span class="mut">${f(x)}</span></li>`).join('') || '<li><span class="mut">None</span></li>';
+    $('#chgOne').innerHTML = `<div class="pair" style="background:var(--bg)"><h3>New buys (${buys.length})</h3><ul>${li(buys, x => x[2].toFixed(2) + '%')}</ul>
+      <h3 style="margin-top:16px">Sold out (${sells.length})</h3><ul>${li(sells, x => 'was ' + x[1].toFixed(2) + '%')}</ul>
+      <h3 style="margin-top:16px">Added to</h3><ul>${li(up, x => x[1].toFixed(2) + '% → ' + x[2].toFixed(2) + '%')}</ul>
+      <h3 style="margin-top:16px">Cut back</h3><ul>${li(dn, x => x[1].toFixed(2) + '% → ' + x[2].toFixed(2) + '%')}</ul>
+      <p class="small mut" style="margin:10px 0 0">Weights are % of the fund. A weight can also move because the share price moved, not only because the manager traded.</p></div>`;
+  }
+}
+
+/* ---------- shares held directly ---------- */
+function stockSearch(q) {
+  const t = q.toLowerCase().trim(); if (t.length < 2) return [];
+  const sc = r => (r[3].toLowerCase() === t ? 0 : r[3].toLowerCase().startsWith(t) ? 1 : 2) + (r[2] === 'Large' ? 0 : r[2] === 'Mid' ? 0.3 : 0.6);
+  return EQ.filter(r => r[1].toLowerCase().includes(t) || r[3].toLowerCase().includes(t)).sort((a, b) => sc(a) - sc(b)).slice(0, 12);
+}
+function addStock(isin, value, qty) { const ex = DS.find(d => d.isin === isin); if (ex) { ex.value += value; if (qty) ex.qty = (ex.qty || 0) + qty; } else DS.push({isin, value, ...(qty ? {qty} : {})}); }
+function renderStockResults() {
+  const r = stockSearch($('#sq2').value);
+  $('#sres').innerHTML = r.map(x => `<li tabindex="0" data-i="${esc(x[0])}"><span><b>${esc(x[1])}</b><br><span class="small mut">${esc(x[3])} · ${esc(x[2])} cap</span></span><span class="pill">Add ₹1,00,000</span></li>`).join('') || ($('#sq2').value.trim().length > 1 ? '<li>No company matches.</li>' : '');
+  $('#sres').querySelectorAll('li[data-i]').forEach(li => { const go = () => { addStock(li.dataset.i, 100000); save(); $('#sq2').value = ''; renderStockResults(); refresh(); }; li.addEventListener('click', go); li.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
+}
+async function readStockCSV() {
+  const f = $('#stkFile').files[0], msg = $('#stkMsg'); msg.className = 'msg'; if (!f) return;
+  const rows = csvRows(await f.text());
+  const hi = rows.findIndex(r => r.some(c => /isin|symbol|instrument|stock|company|name|scrip/i.test(c)) && r.some(c => /value|qty|quantity|ltp|price|amount/i.test(c)));
+  if (hi < 0) { msg.className = 'msg err'; msg.textContent = 'Could not find a stock column together with a value or quantity column.'; return; }
+  const h = rows[hi].map(c => c.toLowerCase().trim()); const find = (...ps) => { for (const p of ps) { const i = h.findIndex(c => p.test(c)); if (i >= 0) return i; } return -1; };
+  const ci = find(/isin/), cs = find(/^symbol|^instrument|^scrip|^tradingsymbol|^stock/), cn = find(/company|name/), cv = find(/cur\.? ?val|current value|market value|present value|^value/), cq = find(/^qty|quantity|^shares/), cp = find(/^ltp|last price|current price|^price|close/);
+  const bySym = {}, byIsin = {}, byName = {}; for (const r of EQ) { byIsin[r[0]] = r; if (r[3]) bySym[r[3].toUpperCase()] = r; byName[r[1].toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(limited|ltd)$/, '')] = r; }
+  let added = 0; const miss = [];
+  for (const r of rows.slice(hi + 1)) {
+    const qty = cq >= 0 ? num(r[cq]) : null, price = cp >= 0 ? num(r[cp]) : null;
+    let v = cv >= 0 ? num(r[cv]) : NaN; if (!(v > 0) && qty > 0 && price > 0) v = qty * price; if (!(v > 0)) continue;
+    let e = ci >= 0 && byIsin[(r[ci] || '').trim().toUpperCase()];
+    if (!e && cs >= 0) e = bySym[(r[cs] || '').trim().toUpperCase().replace(/-(EQ|BE|BZ)$/, '')];
+    if (!e && cn >= 0) e = byName[(r[cn] || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(limited|ltd)$/, '')];
+    if (e) { addStock(e[0], v, qty > 0 ? qty : null); added++; } else miss.push(r[cs] || r[cn] || r[ci]);
+  }
+  msg.textContent = `Added ${added} stock${added === 1 ? '' : 's'}.` + (miss.length ? ` Not matched: ${miss.slice(0, 5).join('; ')}${miss.length > 5 ? '…' : ''}. Add those with search.` : '');
+  if (!added) msg.className = 'msg err'; save(); refresh();
+}
+
+/* ---------- PDF report ---------- */
+function loadScript(src) { return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Could not load ' + src)); document.head.appendChild(s); }); }
+async function pdfReport() {
+  const msg = $('#pdfMsg'); msg.textContent = 'Preparing the report…';
+  try {
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (!window.jspdf.jsPDF.API.autoTable) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+    const {jsPDF} = window.jspdf; const doc = new jsPDF({unit: 'pt', format: 'a4'}); const W = doc.internal.pageSize.getWidth(), M = 40;
+    const txt = s => String(s).replace(/₹/g, 'Rs ').replace(/−/g, '-').replace(/→/g, '->').replace(/[^\x20-\x7E]/g, '');
+    const A = analyse(), list = Object.entries(A.agg).sort((a, b) => b[1] - a[1]), eq = list.reduce((a, x) => a + x[1], 0), m = metrics(P), C = costOf(P);
+    let y = 50;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.text('Mutual fund portfolio look-through', M, y); y += 20;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(90);
+    doc.text(txt(`Prepared ${new Date().toLocaleDateString('en-IN', {day: 'numeric', month: 'long', year: 'numeric'})} · holdings as on ${H.as_of} · NAVs to ${NAV.labels[NAV.labels.length - 1]}`), M, y); y += 18; doc.setTextColor(0);
+    const kv = [['Total value', txt(rs(A.tot))], ['Funds', String(m.n)], ['Shares held directly', String(DS.length)], ['Different stocks', String(m.stocks)], ['Equity in top 10 stocks', pc(m.top10, 0)], ['Large / mid / small (%)', m.cap], ['5-year CAGR of the mix', pc(m.c5)], ['Volatility, 3 years', pc(m.vol)], ['Worst fall, 5 years', pc(m.mdd)], ['Expenses a year', txt(rs(C.cost))], ['Average expense ratio', pc(C.ter, 2)], ['Saving a year with Direct plans', txt(rs(C.save))]];
+    doc.autoTable({startY: y, head: [['Summary', '']], body: kv, theme: 'grid', styles: {fontSize: 9}, headStyles: {fillColor: [10, 92, 255]}, margin: {left: M, right: M}}); y = doc.lastAutoTable.finalY + 16;
+    const notes = [...document.querySelectorAll('#notes li')].map(li => txt(li.textContent));
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('What stands out', M, y); y += 14; doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    for (const n of notes) { const lines = doc.splitTextToSize('- ' + n, W - 2 * M); if (y + lines.length * 11 > 800) { doc.addPage(); y = 50; } doc.text(lines, M, y); y += lines.length * 11 + 4; }
+    doc.autoTable({startY: y + 6, head: [['Top 25 stocks you own', 'Cap', 'Sector', 'Held by', '% of portfolio', 'Amount']], body: list.slice(0, 25).map(([i, p]) => [txt(short(SI(i)[0])), SI(i)[1], txt(SI(i)[2]), String(A.by[i].size), pc(p, 2), txt(rs(p * A.tot))]), theme: 'striped', styles: {fontSize: 8}, headStyles: {fillColor: [10, 92, 255]}, margin: {left: M, right: M}});
+    const sec = group(A.agg, 'sec'), bsec = group(benchW(), 'sec');
+    doc.autoTable({head: [['Sector', 'You', 'Nifty 50']], body: Object.keys({...sec.g, ...bsec.g}).sort((a, b) => (sec.g[b] || 0) - (sec.g[a] || 0)).map(k => [txt(k), pc((sec.g[k] || 0) / (sec.t || 1)), pc((bsec.g[k] || 0) / bsec.t)]), theme: 'striped', styles: {fontSize: 8}, headStyles: {fillColor: [10, 92, 255]}, margin: {left: M, right: M}});
+    const pids = [...new Map(A.funds.filter(f => f.s && f.s.h).map(f => [f.s.h, f.s.n])).entries()], pairs = [];
+    for (let i = 0; i < pids.length; i++) for (let j = i + 1; j < pids.length; j++) pairs.push([txt(pids[i][1]), txt(pids[j][1]), overlap(pids[i][0], pids[j][0]).o]);
+    if (pairs.length) doc.autoTable({head: [['Most overlapping funds', '', 'Overlap']], body: pairs.sort((a, b) => b[2] - a[2]).slice(0, 8).map(x => [x[0], x[1], pc(x[2], 0)]), theme: 'striped', styles: {fontSize: 8}, headStyles: {fillColor: [10, 92, 255]}, margin: {left: M, right: M}});
+    doc.autoTable({html: '#tPerf', theme: 'striped', styles: {fontSize: 7}, headStyles: {fillColor: [10, 92, 255]}, margin: {left: M, right: M}, didParseCell: d => { d.cell.text = d.cell.text.map(txt); }});
+    if (C.rows.length) doc.autoTable({head: [['Fund', 'Plan', 'Expense ratio', 'Cost a year', 'Saving with Direct']], body: C.rows.map(r => [txt(r.s.n), r.s.p === 'D' ? 'Direct' : 'Regular', r.t != null ? r.t.toFixed(2) + '%' : '-', r.cost != null ? txt(rs(r.cost)) : '-', r.save > 0 ? txt(rs(r.save)) : '-']), theme: 'striped', styles: {fontSize: 8}, headStyles: {fillColor: [10, 92, 255]}, margin: {left: M, right: M}});
+    y = doc.lastAutoTable.finalY + 18; if (y > 740) { doc.addPage(); y = 50; }
+    doc.setFontSize(7.5); doc.setTextColor(90);
+    const disc = 'Disclaimer: This report is not registered with or approved by SEBI, and nothing in it is investment advice or a recommendation to buy, sell or hold any fund or stock. It is for information and education only. Mutual fund investments are subject to market risks; read all scheme-related documents carefully. Data may be delayed or contain errors. Please consult a SEBI-registered investment adviser before making investment decisions. Built by Manan Ranka.';
+    doc.text(doc.splitTextToSize(disc, W - 2 * M), M, y);
+    const n = doc.internal.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.text(`Page ${i} of ${n}`, W - M, 820, {align: 'right'}); }
+    doc.save('portfolio-look-through.pdf'); msg.textContent = 'Report downloaded.';
+  } catch (e) { msg.textContent = 'Could not create the PDF: ' + (e.message || e); }
+}
+
 /* ---------- boot ---------- */
 const SAMPLE = [122639, 118632, 119160, 119218, 118668, 119071, 118778, 145206, 118650, 135800];
 async function boot() {
   const s = await getJSON('data/schemes.json', 'fund list loaded');
   AMCS = s.amcs; CATS = s.cats;
-  ROWS = s.rows.map(r => ({c: r[0], n: r[1], p: r[2], o: r[3], i: r[4], k: r[5], a: r[6], m: r[7], v: r[8], h: r[9], g: r[10], hx: r[11]}));
-  for (const r of ROWS) SCH[r.c] = r;
+  ROWS = s.rows.map(r => ({c: r[0], n: r[1], p: r[2], o: r[3], i: r[4], k: r[5], a: r[6], m: r[7], v: r[8], h: r[9], g: r[10], hx: r[11], t: r[12]}));
+  for (const r of ROWS) { SCH[r.c] = r; if (r.p === 'D') { SIB[r.m + '|' + r.n + '|' + r.o] = r; if (/growth/i.test(r.o)) SIB[r.m + '|' + r.n + '|G'] = r; } }
+  SCHT = s.ter_month ? new Date(+s.ter_month.slice(3), +s.ter_month.slice(0, 2) - 1, 1).toLocaleDateString('en-IN', {month: 'long', year: 'numeric'}) : '';
   NAV = await getJSON('data/nav.json', 'NAV history loaded');
   H = await getJSON('data/holdings.json', 'fund holdings loaded');
   $('#navd').textContent = new Date(NAV.labels[NAV.labels.length - 1] + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'});
+  const eq = await getJSON('data/equities.json', 'company list loaded'); EQ = eq.rows; for (const r of EQ) EQI[r[0]] = r;
   P = load().filter(p => SCH[p.code]);
-  const tabs = {tSearch: 'pSearch', tCas: 'pCas', tCsv: 'pCsv'};
+  for (const p of P) if (p.units && SCH[p.code].v) p.value = p.units * SCH[p.code].v;  // revalue at today's NAV
+  try { DS = JSON.parse(localStorage.getItem(KEY2) || '[]'); WI = JSON.parse(localStorage.getItem(KEY3) || '{}'); } catch (e) { DS = []; WI = {}; }
+  const tabs = {tSearch: 'pSearch', tCas: 'pCas', tCsv: 'pCsv', tStk: 'pStk'};
   for (const [t, p] of Object.entries(tabs)) $('#' + t).addEventListener('click', () => { for (const [t2, p2] of Object.entries(tabs)) { $('#' + t2).setAttribute('aria-selected', t2 === t); $('#' + p2).classList.toggle('hide', p2 !== p); } });
   $('#q').addEventListener('input', renderResults);
   $('#casGo').addEventListener('click', readCAS);
   $('#csvFile').addEventListener('change', readCSV);
-  $('#sample').addEventListener('click', () => { P = SAMPLE.map(c => ({code: c, value: 100000, src: 'sample'})); save(); refresh(); });
-  $('#clearAll').addEventListener('click', () => { P = []; save(); refresh(); });
+  $('#sample').disabled = false; $('#sample').textContent = 'Load a sample portfolio';
+  $('#sample').addEventListener('click', () => { P = SAMPLE.map(c => ({code: c, value: 100000, src: 'sample'})); WI = {}; save(); refresh(); });
+  $('#clearAll').addEventListener('click', () => { P = []; DS = []; WI = {}; save(); refresh(); });
+  $('#sq2').addEventListener('input', renderStockResults);
+  $('#stkFile').addEventListener('change', readStockCSV);
+  $('#pdfBtn').addEventListener('click', pdfReport);
   const re = () => refresh();
   $('#sq').addEventListener('input', re); $('#capf').addEventListener('change', re); $('#more').addEventListener('click', () => { showAll = !showAll; refresh(); });
   refresh();
 }
-boot().catch(e => { $('#kpis').innerHTML = `<div><b>Could not load data</b><span>${esc(e.message)}</span></div>`; });
+boot().catch(e => { $('#kpis').innerHTML = `<div><b>Could not load data</b><span>${esc(e.message)}</span></div>`; $('#sample').textContent = 'Could not load fund data'; console.error(e); });
 }
 </script>
 </body>

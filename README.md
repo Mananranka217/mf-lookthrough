@@ -19,7 +19,25 @@ Enter an amount for each fund and the page recalculates:
 - **Upload a CAS statement:** the Consolidated Account Statement PDF from CAMS or KFintech, with its password. The page reads it with pdf.js inside your browser; nothing is uploaded. It picks up every fund, the units held and the transactions, then computes your actual XIRR from those transactions.
 - **Import a CSV:** an export from Groww, Zerodha Coin, Kuvera or a spreadsheet, with a fund name or ISIN column and a value column.
 
-Coverage: stock-level holdings for every scheme of PPFAS, Nippon India, DSP and Tata (742 scheme codes). Index funds and ETFs of any fund house on the major indices (Nifty 50, Next 50, 100, 500, Midcap 150, Smallcap 250, Bank, IT, Sensex; 399 more scheme codes) borrow holdings from a covered fund tracking the same index. Other funds still count in your total and in returns, using month-end NAVs for 3,228 equity and hybrid schemes over five years. `scripts/build_universe.py` builds this data.
+It also shows:
+
+- **What your funds cost:** each fund's expense ratio (AMFI's monthly TER disclosure), the rupees paid a year, and the saving from moving Regular plans to Direct.
+- **What your funds bought and sold:** this month's holdings against last month's, with your money held constant, so the changes are the fund managers' decisions.
+- **Shares you hold directly:** add shares by search or a broker CSV, so the look-through shows total exposure (fund plus direct).
+- **Today's value for CAS holdings:** units × the latest NAV, with the statement's value alongside.
+- **A downloadable PDF report** of the analysis.
+
+Coverage: stock-level holdings for every scheme of PPFAS, Nippon India, DSP, Tata and ICICI Prudential. Index funds and ETFs of any fund house on the major indices (Nifty 50, Next 50, 100, 500, Midcap 150, Smallcap 250, Bank, IT, Sensex; 399 more scheme codes) borrow holdings from a covered fund tracking the same index. Other funds still count in your total and in returns, using month-end NAVs for 3,228 equity and hybrid schemes over five years. `scripts/build_universe.py` builds this data.
+
+### Automatic data updates
+
+`.github/workflows/update-data.yml` runs `scripts/update_data.py` every night at 23:45 IST, with no manual step:
+
+- **Daily:** latest NAVs for every scheme from AMFI, plus any new month-end, keeping a rolling five-year window.
+- **Monthly:** once a fund house publishes last month's portfolio (usually by the 10th), the job finds the file on its disclosure page and replaces only that fund house's holdings.
+- **Twice a year:** AMFI's large/mid/small-cap list, when the January or July edition is out.
+
+If a source is down or changes its format, the job keeps the previous data and notes it in the run summary. Changed data is committed and the site rebuilds.
 
 ## What it finds
 

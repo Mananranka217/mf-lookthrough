@@ -11,6 +11,16 @@ Enter an amount for each fund and the page recalculates:
 - **Fund overlap** for every pair of funds, with the shared stocks behind each number
 - **Returns, SIP XIRR and risk** against the benchmark: CAGR, volatility, beta, Sharpe, alpha, max drawdown and down capture
 
+## Analyze your own portfolio
+
+**https://mananranka217.github.io/mf-lookthrough/app/** works for any Indian mutual fund portfolio. Add funds in one of three ways:
+
+- **Search and add:** any of the 9,790 open-ended schemes on AMFI, with an amount for each.
+- **Upload a CAS statement:** the Consolidated Account Statement PDF from CAMS or KFintech, with its password. The page reads it with pdf.js inside your browser; nothing is uploaded. It picks up every fund, the units held and the transactions, then computes your actual XIRR from those transactions.
+- **Import a CSV:** an export from Groww, Zerodha Coin, Kuvera or a spreadsheet, with a fund name or ISIN column and a value column.
+
+Coverage: stock-level holdings for every scheme of PPFAS, Nippon India, DSP and Tata (742 scheme codes). Index funds and ETFs of any fund house on the major indices (Nifty 50, Next 50, 100, 500, Midcap 150, Smallcap 250, Bank, IT, Sensex; 399 more scheme codes) borrow holdings from a covered fund tracking the same index. Other funds still count in your total and in returns, using month-end NAVs for 3,228 equity and hybrid schemes over five years. `scripts/build_universe.py` builds this data.
+
 ## What it finds
 
 These figures assume ₹1 lakh in each of the ten funds. Holdings are as on 30 Nov 2026 and NAVs run to 10 Dec 2026.

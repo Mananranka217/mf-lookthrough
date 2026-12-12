@@ -25,3 +25,23 @@ for code in 122639 118632 119160 119218 118668 119071 118778 145206 118650 13580
   sleep 1
 done
 echo "Done. Next: python3 scripts/parse_holdings.py && python3 scripts/analyze.py"
+
+# ---- Universal portfolio page (docs/app) ----
+# Latest NAVs and scheme list for every open-ended scheme
+curl -sL -o navall.txt "https://portal.amfiindia.com/spages/NAVAll.txt"
+# Other PPFAS schemes (large cap, ELSS, hybrid, arbitrage): see amc.ppfas.com/downloads/portfolio-disclosure/ for the
+# November 2026 files and save them as data/hold/ppfas_<CODE>.xlsx
+# Month-end NAVs for every scheme, last 5 years (one AMFI history request per month)
+mkdir -p data/navhist
+python3 - <<'PY'
+import datetime as dt, calendar, subprocess
+y, m = 2021, 12
+while (y, m) <= (2026, 11):
+    last = calendar.monthrange(y, m)[1]
+    a, b = dt.date(y, m, last - 6), dt.date(y, m, last)
+    subprocess.run(["curl", "-sL", "-o", f"data/navhist/{b:%Y-%m}.txt",
+        f"https://portal.amfiindia.com/DownloadNAVHistoryReport_Po.aspx?frmdt={a:%d-%b-%Y}&todt={b:%d-%b-%Y}"])
+    m += 1
+    if m > 12: y, m = y + 1, 1
+PY
+echo "Universal data: python3 scripts/build_universe.py"

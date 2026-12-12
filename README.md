@@ -2,7 +2,7 @@
 
 Ten mutual funds can look like broad diversification. This tool looks through them to the stocks they actually hold, weighted by how much you put in each fund.
 
-**Live tool:** `https://<your-github-username>.github.io/mf-lookthrough/` (served from the `docs/` folder)
+**Live tool:** https://mananranka217.github.io/mf-lookthrough/ (served from the `docs/` folder)
 
 Enter an amount for each fund and the page recalculates:
 

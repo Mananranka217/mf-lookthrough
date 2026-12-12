@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutual fund look-through</title>
+<meta name="claude:search" content="An interactive look-through analyzer for ten Indian equity mutual funds. Enter how much is invested in each fund to see the combined stock-wise exposure, sector and market-cap splits, fund-to-fund overlap, returns, SIP XIRR and risk against the Nifty 50. Built from fund houses' monthly portfolio disclosures and AMFI data; works like a portfolio X-ray or overlap checker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#e9edf2);--mut:light-dark(#5b636e,#9aa4b1);--line:light-dark(#e3e6ea,#262c35);--soft:light-dark(#f4f6f8,#161b22);--blue:light-dark(#0a5cff,#5b8cff);--red:light-dark(#e6261f,#ff6b63);--amber:#ffb400;--green:light-dark(#00a05a,#2fd08a);--onblue:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:19px;line-height:1.25}
+p{margin:0 0 12px;max-width:70ch}.mut{color:var(--mut)}.small{font-size:14px}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-size:14px;color:var(--mut);font-weight:600}
+button,input,select{font:inherit;font-size:16px;color:inherit}button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--blue);color:var(--onblue)}.top .kick{font-weight:600;opacity:.85;margin-bottom:14px}
+.top h1{font-size:clamp(32px,5vw,52px);max-width:22ch}.top .sub{margin-top:16px;font-size:17px;opacity:.92;max-width:62ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1px;background:rgba(255,255,255,.25);margin-top:32px;border-radius:14px;overflow:hidden}
+.kpis div{background:var(--blue);padding:16px 18px}.kpis b{display:block;font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.1}.kpis span{font-size:14px;opacity:.88}
+</style>
+<header class="band top"><div class="in">
+  <div class="kick">Mutual fund look-through analyzer · holdings as on 30 Nov 2026</div>
+  <h1 id="headline">Ten funds, 494 stocks, and nearly a quarter of the money in just ten of them</h1>
+  <p class="sub" id="subline">This tool looks through ten funds to the stocks they hold, weighted by how much you put in each. Change the amounts below and every number on the page updates.</p>
+  <div class="kpis" id="kpis"><div><b>…</b><span>Loading fund data</span></div></div>
+</div></header>
+
+<style>
+.alloc{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:900px){.alloc{grid-template-columns:minmax(0,1fr)}}
+.fund{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:6px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.fund .nm{font-weight:600}.fund .ct{font-size:14px;color:var(--mut)}
+.fund label{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:44px}.fund label:focus-within{border-color:var(--blue)}
+.fund input{border:0;background:transparent;width:100%;text-align:right;padding:8px 0;outline:none}
+.fund .bar{grid-column:1/-1;height:6px;background:var(--soft);border-radius:3px;overflow:hidden}.fund .bar i{display:block;height:100%;background:var(--blue)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.notes{background:var(--soft);border-radius:16px;padding:22px}.notes h3{margin-bottom:12px}
+.notes ol{margin:0;padding-left:20px}.notes li{margin-bottom:12px}.notes li b{font-weight:600}
+.total{display:flex;justify-content:space-between;font-weight:800;font-size:20px;padding-top:14px}
+</style>
+<section class="band" id="allocation"><div class="in">
+  <h2>Your allocation</h2>
+  <p class="mut" style="margin-top:10px">Amounts in rupees. Set a fund to 0 to drop it. Your amounts are remembered in this browser.</p>
+  <div class="presets">
+    <button type="button" id="pEqual">₹1 lakh each</button>
+    <button type="button" id="pCore">Large-cap core</button>
+    <button type="button" id="pAggr">Mid &amp; small tilt</button>
+  </div>
+  <div class="alloc">
+    <div><div id="funds"></div><div class="total"><span>Total</span><span id="total">₹0</span></div></div>
+    <aside class="notes" aria-live="polite"><h3>What stands out</h3><ol id="notes"><li>Loading…</li></ol>
+      <p class="small mut" style="margin:6px 0 0">Notes are written by rules from the numbers below, so they change with your allocation.</p></aside>
+  </div>
+</div></section>
+
+<style>
+.exp{border-top:8px solid var(--ink)}.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0}
+.tools input,.tools select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}.tools input{flex:1 1 220px}
+td.w{width:34%;min-width:140px}.wb{display:flex;align-items:center;gap:8px}.wb i{height:10px;background:var(--blue);border-radius:2px;flex:none}.wb s{height:10px;border:1.5px solid var(--mut);border-radius:2px;flex:none;margin-left:-8px;opacity:.7}
+.pill{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;background:var(--soft)}
+.dots{letter-spacing:1px;color:var(--line)}.dots b{color:var(--red);font-weight:800}
+td.nm{white-space:normal;min-width:180px}
+</style>
+<section class="band exp" id="exposure"><div class="in">
+  <h2>Combined stock-wise exposure</h2>
+  <p class="mut" style="margin-top:10px">Each stock's weight is the sum, across funds, of your share in the fund times the stock's weight in that fund. The solid bar is your portfolio; the outline is the stock's weight in the Nifty 50.</p>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search a stock, sector or industry" aria-label="Search stocks">
+    <select id="capf" aria-label="Filter by market cap"><option value="">All market caps</option><option>Large</option><option>Mid</option><option>Small</option><option>Foreign</option><option>New listing</option></select>
+    <button type="button" id="more">Show all</button>
+  </div>
+  <div class="scroll"><table class="stack" id="tExp"><thead><tr><th>Stock</th><th>Cap</th><th>Sector</th><th>Held by</th><th>Share of portfolio</th><th>Amount</th><th>Nifty 50</th></tr></thead><tbody></tbody></table></div>
+  <p class="small mut" id="expfoot" style="margin-top:10px"></p>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.sec{display:grid;grid-template-columns:150px minmax(0,1fr) 58px;gap:4px 12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.sec .b{display:grid;gap:3px}.sec .b i{height:12px;background:var(--blue);border-radius:2px}.sec .b s{height:6px;background:var(--mut);opacity:.45;border-radius:2px}
+.sec .v{text-align:right;font-weight:600}.sec .v small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:12px 0}.key i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.capr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;padding:6px 0;font-size:15px}
+.capr .st{display:flex;height:22px;border-radius:4px;overflow:hidden;background:var(--soft)}.capr .st i{display:block;height:100%}
+.capr.big{font-weight:800}.capr.big .st{height:34px}
+.c-Large{background:var(--blue)}.c-Mid{background:var(--amber)}.c-Small{background:var(--red)}.c-Foreign{background:var(--green)}.c-New{background:var(--mut)}
+</style>
+<section class="band" id="cuts" style="background:var(--soft)"><div class="in two">
+  <div>
+    <h2>Sector cut</h2>
+    <p class="mut" style="margin-top:10px">Share of equity holdings by sector, against the Nifty 50.</p>
+    <div class="key"><span><i style="background:var(--blue)"></i>Your portfolio</span><span><i style="background:var(--mut);opacity:.45"></i>Nifty 50</span></div>
+    <div id="sectors"></div>
+  </div>
+  <div>
+    <h2>Market-cap cut</h2>
+    <p class="mut" style="margin-top:10px">SEBI's definition: large caps are the top 100 listed companies by six-month average market cap, mid caps rank 101 to 250, small caps the rest. Uses AMFI's list for January to June 2026.</p>
+    <div class="key"><span><i class="c-Large"></i>Large</span><span><i class="c-Mid"></i>Mid</span><span><i class="c-Small"></i>Small</span><span><i class="c-Foreign"></i>Foreign</span><span><i class="c-New"></i>New listing</span></div>
+    <div id="caps"></div>
+  </div>
+</div></section>
+
+<style>
+.hm{display:grid;gap:2px;font-size:13px}.hm div{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:4px;font-weight:600}
+.hm .lab{justify-content:flex-start;background:none;font-weight:500;padding-right:6px;line-height:1.15}.hm .col{writing-mode:vertical-rl;transform:rotate(180deg);justify-content:flex-start;min-height:120px;font-weight:500;padding:4px 0}
+.hm .c{cursor:pointer;border:2px solid transparent}.hm .c.on{border-color:var(--ink)}.hm .d{background:var(--soft);color:var(--mut)}
+.pair{background:var(--soft);border-radius:16px;padding:22px}.pair big{display:block;font-size:44px;font-weight:800;line-height:1;color:var(--blue);margin:10px 0 4px}
+.pair ul{margin:12px 0 0;padding:0;list-style:none}.pair li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+</style>
+<section class="band" id="overlap"><div class="in">
+  <h2>Fund overlap</h2>
+  <p class="mut" style="margin-top:10px">Overlap is the share of a fund's portfolio that the other fund also holds: for each common stock, take the smaller of the two weights, then add them up. Pick a square to see the shared stocks.</p>
+  <div class="two" style="margin-top:22px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+    <div class="scroll"><div class="hm" id="heat"></div></div>
+    <div class="pair" id="pair"></div>
+  </div>
+</div></section>
+
+<style>
+.perf{border-top:8px solid var(--ink)}
+.chart{width:100%;height:300px;display:block;margin:18px 0 4px}
+.chart text{font:13px Figtree,system-ui,sans-serif;fill:var(--mut)}
+th.s{cursor:pointer}th.s:hover{color:var(--ink)}th.s.on{color:var(--blue)}
+tr.port td{font-weight:800;background:var(--soft)}tr.bm td{font-weight:600;color:var(--mut)}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.rk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:24px;margin:20px 0}.rk b{display:block;font-size:34px;font-weight:800;line-height:1.1}.rk span{color:var(--mut);font-size:14px}
+</style>
+<section class="band perf" id="performance"><div class="in">
+  <h2>Returns, XIRR and risk against the benchmark</h2>
+  <p class="mut" style="margin-top:10px" id="perfnote">Direct plans, growth option. The benchmark is the Nifty 50 total return index, tracked through the UTI Nifty 50 Index Fund (Direct).</p>
+  <div class="rk" id="prk"></div>
+  <svg class="chart" id="chart" role="img" aria-label="Growth of 100 rupees over five years: your portfolio against the Nifty 50"></svg>
+  <div class="key" style="margin-top:0"><span><i style="background:var(--blue)"></i>Your portfolio, bought five years ago and held</span><span><i style="background:var(--mut)"></i>Nifty 50</span></div>
+  <div class="scroll" style="margin-top:18px"><table id="tPerf"><thead><tr></tr></thead><tbody></tbody></table></div>
+  <p class="small mut" style="margin-top:12px">CAGR is the annual growth rate of a lump sum. SIP XIRR is the annual return on ₹10,000 a month invested on the first trading day of each month for five years, valued on the latest NAV date. Volatility, beta, Sharpe and alpha use daily returns over three years; Sharpe and alpha assume a <span id="rf">6%</span> risk-free rate. Max fall is the worst drop from a peak over five years. Down capture is the fund's average return in months when the Nifty 50 fell, as a share of the index's fall: below 100% means it fell less. Click a column to sort.</p>
+</div></section>
+
+<style>
+.meth{background:var(--ink);color:var(--bg)}.meth h2{color:var(--bg)}.meth a{color:inherit}
+.meth .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;margin-top:22px}.meth p{opacity:.88;font-size:15px}
+</style>
+<section class="band meth" id="method"><div class="in">
+  <h2>Data, method and limits</h2>
+  <div class="grid">
+    <div><h3>Sources</h3><p>Holdings come from each fund house's monthly portfolio disclosure as on 30 November 2026 (PPFAS, Nippon India, DSP, Tata), as published on their websites. Market-cap classes come from AMFI's average market capitalisation list for the six months ended 30 June 2026, in force since 1 August 2026. NAV history is AMFI data, read through api.mfapi.in. Latest NAV date: <span id="navd">10 Dec 2026</span>.</p></div>
+    <div><h3>How the look-through works</h3><p>A parser reads each disclosure workbook, keeps equity lines by ISIN (Indian equity ISINs, plus foreign listed shares), and joins them on ISIN across funds. Weights are % of each fund's net assets, so cash, debt and arbitrage positions show up as the gap between equity and 100%. Industries are AMFI's standard labels, grouped into 12 sectors.</p></div>
+    <div><h3>Limits</h3><p>Parag Parikh Flexi Cap runs hedged arbitrage positions, and its equity weights here are gross, so its true net equity is lower. Holdings are a month-end snapshot. A stock that listed after June 2026 has no AMFI class yet and shows as a new listing. The benchmark proxy carries about 0.2% a year in costs. Past returns do not predict future ones. This is analysis, not investment advice.</p></div>
+  </div>
+</div></section>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pc = (v, d = 1) => v == null || !isFinite(v) ? '–' : (v * 100).toFixed(d) + '%';
+const rs = v => '₹' + Math.round(v).toLocaleString('en-IN');
+const lakh = v => v >= 1e5 ? '₹' + (v / 1e5).toLocaleString('en-IN', {maximumFractionDigits: 2}) + ' lakh' : rs(v);
+const short = n => n.replace(/ Ltd\.?$| Limited$/i, '').replace(/\s+/g, ' ').trim();
+const KEY = 'lookthrough-alloc-v1';
+let D, S, F, amt = {}, showAll = false, sortKey = 'cagr5', sortDir = -1, pairSel = null;
+
+const PRESETS = {
+  pEqual: () => Object.fromEntries(F.map(f => [f.id, 100000])),
+  pCore: () => ({ppfas_flexi:200000, nippon_large:200000, tata_large:150000, dsp_largemid:100000, nippon_mid:75000, dsp_mid:50000, nippon_small:50000, tata_small:25000, nippon_multi:100000, tata_digital:50000}),
+  pAggr: () => ({ppfas_flexi:100000, nippon_large:50000, tata_large:0, dsp_largemid:75000, nippon_mid:175000, dsp_mid:150000, nippon_small:175000, tata_small:125000, nippon_multi:100000, tata_digital:50000}),
+};
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(amt)); } catch (e) {} }
+function loadSaved() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+
+/* ---------- core computations ---------- */
+function weights() {
+  const tot = F.reduce((a, f) => a + (amt[f.id] || 0), 0);
+  return {tot, w: Object.fromEntries(F.map(f => [f.id, tot ? (amt[f.id] || 0) / tot : 0]))};
+}
+function lookThrough(w) {
+  const agg = {}, by = {};
+  for (const f of F) {
+    if (!w[f.id]) continue;
+    for (const [isin, p] of f.h) {
+      agg[isin] = (agg[isin] || 0) + w[f.id] * p / 100;
+      (by[isin] = by[isin] || []).push(f.id);
+    }
+  }
+  return {agg, by};
+}
+const benchW = () => Object.fromEntries(D.bench.h.map(([i, p]) => [i, p / 100]));
+function group(agg, key) {
+  const g = {}; let t = 0;
+  for (const [i, p] of Object.entries(agg)) { const k = key === 'cap' ? S[i].cap : S[i].sector; g[k] = (g[k] || 0) + p; t += p; }
+  return {g, t};
+}
+function overlap(a, b) {
+  const m = Object.fromEntries(a.h);
+  let s = 0; const common = [];
+  for (const [i, p] of b.h) if (m[i] != null) { s += Math.min(m[i], p); common.push([i, m[i], p]); }
+  common.sort((x, y) => Math.min(y[1], y[2]) - Math.min(x[1], x[2]));
+  return {o: s / 100, common};
+}
+
+/* NAV series: forward-filled on the benchmark's trading days */
+let dates, navM;
+function prepNav() {
+  dates = Object.keys(D.daily.bench).sort();
+  navM = {};
+  for (const id of [...F.map(f => f.id), 'bench']) {
+    const src = D.daily[id]; let last = null;
+    navM[id] = dates.map(d => (src[d] != null ? (last = src[d]) : last));
+    const firstVal = navM[id].find(v => v != null);
+    navM[id] = navM[id].map(v => v ?? firstVal);
+  }
+}
+function portSeries(w) {
+  return dates.map((_, t) => F.reduce((a, f) => a + (w[f.id] ? w[f.id] * navM[f.id][t] / navM[f.id][0] : 0), 0));
+}
+function idxBack(years) {
+  const end = new Date(dates[dates.length - 1] + 'T00:00:00'); const s = new Date(end); s.setFullYear(s.getFullYear() - years);
+  let i = dates.findIndex(d => new Date(d + 'T00:00:00') >= s); return i < 0 ? 0 : Math.max(0, i - (new Date(dates[i] + 'T00:00:00') > s ? 1 : 0));
+}
+function seriesStats(v, b) {
+  const n = v.length - 1, yrs = k => (new Date(dates[n] + 'T00:00:00') - new Date(dates[k] + 'T00:00:00')) / 3.15576e10;
+  const cg = y => { const k = idxBack(y); return Math.pow(v[n] / v[k], 1 / yrs(k)) - 1; };
+  const k3 = idxBack(3), r = [], rb = [];
+  for (let t = k3 + 1; t <= n; t++) { r.push(v[t] / v[t - 1] - 1); rb.push(b[t] / b[t - 1] - 1); }
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const mr = mean(r), mb = mean(rb);
+  let vr = 0, cv = 0, vb = 0; for (let i = 0; i < r.length; i++) { vr += (r[i] - mr) ** 2; vb += (rb[i] - mb) ** 2; cv += (r[i] - mr) * (rb[i] - mb); }
+  const vol = Math.sqrt(vr / (r.length - 1) * 252), beta = cv / vb;
+  let pk = v[0], mdd = 0; for (const x of v) { pk = Math.max(pk, x); mdd = Math.min(mdd, x / pk - 1); }
+  const c3 = cg(3), bc3 = (() => { return Math.pow(b[n] / b[k3], 1 / yrs(k3)) - 1; })();
+  return {cagr1: cg(1), cagr3: c3, cagr5: Math.pow(v[n] / v[0], 1 / yrs(0)) - 1, vol, beta, sharpe: (c3 - D.rf) / vol, alpha: c3 - (D.rf + beta * (bc3 - D.rf)), mdd};
+}
+function xirr(cfs) {
+  const t0 = cfs[0][0];
+  const f = r => cfs.reduce((a, [t, c]) => a + c / Math.pow(1 + r, (t - t0) / 3.15576e10), 0);
+  let lo = -0.9, hi = 3; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; (f(lo) * f(m) <= 0) ? hi = m : lo = m; } return (lo + hi) / 2;
+}
+function sipXirr(w, monthly = 10000) {
+  const units = {}; const cfs = []; let lastMonth = '';
+  const ids = w ? F.filter(f => w[f.id]).map(f => f.id) : ['bench'];
+  for (let t = 1; t < dates.length; t++) {
+    const mth = dates[t].slice(0, 7); if (mth === lastMonth) continue;
+    if (t === 1 || dates[t - 1].slice(0, 7) !== mth) {
+      lastMonth = mth;
+      for (const id of ids) { const amtI = monthly * (w ? w[id] : 1); units[id] = (units[id] || 0) + amtI / navM[id][t]; }
+      cfs.push([new Date(dates[t] + 'T00:00:00'), -monthly]);
+    }
+  }
+  const n = dates.length - 1; const val = ids.reduce((a, id) => a + units[id] * navM[id][n], 0);
+  cfs.push([new Date(dates[n] + 'T00:00:00'), val]);
+  return {x: xirr(cfs), invested: monthly * (cfs.length - 1), value: val};
+}
+
+/* ---------- render ---------- */
+function renderFunds() {
+  const {tot, w} = weights();
+  $('#funds').innerHTML = F.map(f => `<div class="fund"><div><div class="nm">${esc(f.name)}</div><div class="ct">${esc(f.category)} · ${f.h.length} stocks · ${pc(f.equity_pct / 100, 0)} in equity</div></div>
+    <label><span class="mut">₹</span><input id="a-${f.id}" inputmode="numeric" value="${(amt[f.id] || 0).toLocaleString('en-IN')}" aria-label="Amount in ${esc(f.name)}"></label>
+    <div class="bar"><i style="width:${(w[f.id] * 100).toFixed(1)}%"></i></div></div>`).join('');
+  $('#total').textContent = rs(tot);
+  for (const f of F) {
+    const el = $('#a-' + f.id);
+    el.addEventListener('change', () => { amt[f.id] = Math.max(0, parseInt(el.value.replace(/[^0-9]/g, '')) || 0); save(); update(); });
+  }
+}
+function updateBars() {
+  const {tot, w} = weights();
+  document.querySelectorAll('.fund .bar i').forEach((b, k) => b.style.width = (w[F[k].id] * 100).toFixed(1) + '%');
+  F.forEach(f => { const el = $('#a-' + f.id); if (document.activeElement !== el) el.value = (amt[f.id] || 0).toLocaleString('en-IN'); });
+  $('#total').textContent = rs(tot);
+}
+
+function update() {
+  const {tot, w} = weights();
+  updateBars();
+  if (!tot) {
+    $('#kpis').innerHTML = '<div><b>₹0</b><span>Enter an amount in at least one fund</span></div>';
+    $('#headline').textContent = 'Enter an amount in at least one fund to see what you own';
+    $('#notes').innerHTML = '<li>Nothing invested yet. Pick a preset or type an amount.</li>';
+    $('#tExp tbody').innerHTML = '<tr><td colspan="7">No holdings to show.</td></tr>'; $('#expfoot').textContent = '';
+    for (const s of ['#sectors', '#caps', '#heat', '#prk']) $(s).innerHTML = '';
+    $('#pair').innerHTML = '<p>Add at least two funds to compare overlap.</p>';
+    $('#tPerf tbody').innerHTML = ''; chartData = null; $('#chart').innerHTML = '';
+    return;
+  }
+  const {agg, by} = lookThrough(w);
+  const list = Object.entries(agg).sort((a, b) => b[1] - a[1]);
+  const eq = list.reduce((a, x) => a + x[1], 0);
+  const top10 = list.slice(0, 10).reduce((a, x) => a + x[1], 0);
+  const hhi = list.reduce((a, x) => a + (x[1] / eq) ** 2, 0);
+  const cap = group(agg, 'cap'), sec = group(agg, 'sector');
+  const active = F.filter(f => w[f.id]);
+  const most = list.map(([i]) => [i, by[i].length]).sort((a, b) => b[1] - a[1] || agg[b[0]] - agg[a[0]])[0];
+  const v = portSeries(w), b = navM.bench.map(x => x / navM.bench[0]);
+  const ps = seriesStats(v, b), bs = seriesStats(b, b);
+  const sip = sipXirr(w), bsip = sipXirr(null);
+
+  $('#headline').textContent = `${active.length === 1 ? 'One fund' : (['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][active.length] || active.length) + ' funds'}, ${list.length} stocks, and ${pc(top10 / eq, 0)} of the equity in just ten of them`;
+  $('#kpis').innerHTML = [
+    [list.length, 'different stocks across ' + active.length + ' fund' + (active.length > 1 ? 's' : '')],
+    [pc(top10 / eq, 0), 'of equity in the ten biggest stocks'],
+    [Math.round(1 / hhi), 'stocks a portfolio this concentrated behaves like, if equally weighted'],
+    [[cap.g.Large, cap.g.Mid, cap.g.Small].map(x => Math.round((x || 0) / cap.t * 100)).join('/'), '% in large / mid / small caps'],
+    [pc(sip.x), '5-year SIP XIRR, against ' + pc(bsip.x) + ' for the Nifty 50'],
+    [short(S[most[0]].name), 'held by ' + most[1] + ' of your ' + active.length + ' funds'],
+  ].map(([a, l]) => `<div><b>${esc(a)}</b><span>${esc(l)}</span></div>`).join('');
+
+  renderNotes({w, tot, agg, by, list, eq, cap, sec, active, ps, bs, sip, bsip});
+  renderExposure(agg, by, tot, eq);
+  renderCuts(sec, cap, w);
+  renderHeat(w);
+  renderPerf(w, v, b, ps, bs, sip, bsip);
+}
+
+function renderNotes(c) {
+  const out = [];
+  const multi = c.list.filter(([i]) => c.by[i].length >= Math.max(3, Math.ceil(c.active.length * 0.6))).slice(0, 3);
+  if (multi.length) out.push(`<b>The same few stocks keep coming back.</b> ${multi.map(([i, p]) => `${esc(short(S[i].name))} is in ${c.by[i].length} funds (${pc(p, 1)}, ${rs(p * c.tot)})`).join('; ')}. Owning more funds has not spread the money as far as it looks.`);
+  let best = null;
+  for (let i = 0; i < c.active.length; i++) for (let j = i + 1; j < c.active.length; j++) { const o = overlap(c.active[i], c.active[j]).o; if (!best || o > best[2]) best = [c.active[i], c.active[j], o]; }
+  if (best && best[2] > 0.3) out.push(`<b>${esc(best[0].name)} and ${esc(best[1].name)} overlap ${pc(best[2], 0)}.</b> Holding both adds little diversification. Choosing one, or moving the money to a fund with low overlap, would cut duplication.`);
+  const bw = benchW(), bsec = group(bw, 'sector');
+  const tilts = Object.keys({...c.sec.g, ...bsec.g}).map(k => [k, (c.sec.g[k] || 0) / c.sec.t - (bsec.g[k] || 0) / bsec.t]).sort((a, b) => b[1] - a[1]);
+  const up = tilts[0], dn = tilts[tilts.length - 1];
+  out.push(`<b>Biggest sector tilt: ${esc(up[0])}, ${up[1] >= 0 ? '+' : ''}${(up[1] * 100).toFixed(1)} points over the Nifty 50.</b> The largest underweight is ${esc(dn[0])}, at ${(dn[1] * 100).toFixed(1)} points.`);
+  const ms = ((c.cap.g.Mid || 0) + (c.cap.g.Small || 0)) / c.cap.t;
+  out.push(`<b>${pc(ms, 0)} of the equity is in mid and small caps.</b> ${c.ps.cagr5 >= c.bs.cagr5 ? 'Over five years this mix has paid' : 'Over five years this mix has not paid off'}: a CAGR of ${pc(c.ps.cagr5)} against ${pc(c.bs.cagr5)} for the Nifty 50. It also brings ${c.ps.vol > c.bs.vol ? 'higher' : 'lower'} swings (volatility ${pc(c.ps.vol)} against ${pc(c.bs.vol)}) and a worst fall of ${pc(c.ps.mdd)}.`);
+  const lag = c.active.filter(f => f.r.alpha != null && f.r.alpha < 0);
+  if (lag.length) out.push(`<b>${lag.map(f => esc(f.name)).join(' and ')} ${lag.length > 1 ? 'have' : 'has'} negative 3-year alpha.</b> After adjusting for market risk, ${lag.length > 1 ? 'they have' : 'it has'} trailed the Nifty 50. These are the first candidates to review.`);
+  $('#notes').innerHTML = out.map(x => `<li>${x}</li>`).join('');
+}
+
+function renderExposure(agg, by, tot, eq) {
+  const q = $('#q').value.trim().toLowerCase(), cf = $('#capf').value, bw = benchW();
+  let rows = Object.entries(agg).sort((a, b) => b[1] - a[1]);
+  const max = rows.length ? rows[0][1] : 1;
+  if (q) rows = rows.filter(([i]) => (S[i].name + ' ' + S[i].sector + ' ' + S[i].industry + ' ' + S[i].sym).toLowerCase().includes(q));
+  if (cf) rows = rows.filter(([i]) => S[i].cap === cf);
+  const n = rows.length, shown = showAll || q ? rows : rows.slice(0, 25);
+  const scale = Math.max(max, ...shown.map(([i]) => bw[i] || 0));
+  const active = F.filter(f => (amt[f.id] || 0) > 0).length;
+  $('#tExp tbody').innerHTML = shown.map(([i, p]) => {
+    const s = S[i], h = by[i].length;
+    return `<tr><td class="nm"><b>${esc(short(s.name))}</b><div class="small mut">${esc(s.industry)}</div></td><td><span class="pill">${esc(s.cap)}</span></td><td>${esc(s.sector)}</td>
+    <td title="${esc(by[i].map(id => F.find(f => f.id === id).name).join(', '))}"><span class="dots">${'<b>●</b>'.repeat(h)}${'●'.repeat(Math.max(0, active - h))}</span> ${h}/${active}</td>
+    <td class="w"><div class="wb"><i style="width:${(p / scale * 70).toFixed(1)}%"></i>${bw[i] ? `<s style="width:${(bw[i] / scale * 70).toFixed(1)}%"></s>` : ''}<span>${pc(p, 2)}</span></div></td><td>${rs(p * tot)}</td><td>${bw[i] ? pc(bw[i], 2) : '–'}</td></tr>`;
+  }).join('') || '<tr><td colspan="7">No stock matches.</td></tr>';
+  $('#more').textContent = showAll ? 'Show top 25' : 'Show all ' + Object.keys(agg).length;
+  $('#expfoot').textContent = `${n} stock${n === 1 ? '' : 's'} listed${!showAll && !q && n > 25 ? ', top 25 shown' : ''}. Equity adds up to ${pc(eq, 1)} of the portfolio; the other ${pc(1 - eq, 1)} is cash, debt, arbitrage and REITs inside the funds.`;
+}
+
+function renderCuts(sec, cap, w) {
+  const bw = benchW(), bsec = group(bw, 'sector'), bcap = group(bw, 'cap');
+  const ks = Object.keys({...sec.g, ...bsec.g}).sort((a, b) => (sec.g[b] || 0) - (sec.g[a] || 0));
+  const mx = Math.max(...ks.map(k => Math.max((sec.g[k] || 0) / sec.t, (bsec.g[k] || 0) / bsec.t)));
+  $('#sectors').innerHTML = ks.map(k => { const a = (sec.g[k] || 0) / sec.t, b = (bsec.g[k] || 0) / bsec.t;
+    return `<div class="sec"><span>${esc(k)}</span><div class="b"><i style="width:${(a / mx * 100).toFixed(1)}%"></i><s style="width:${(b / mx * 100).toFixed(1)}%"></s></div><span class="v">${pc(a)}<small>${pc(b)}</small></span></div>`; }).join('');
+  const order = ['Large', 'Mid', 'Small', 'Foreign', 'New listing'];
+  const bar = (g, t) => order.map(k => g[k] ? `<i class="c-${k.split(' ')[0]}" style="width:${(g[k] / t * 100).toFixed(2)}%" title="${k}: ${pc(g[k] / t)}"></i>` : '').join('');
+  const row = (label, g, t, big) => `<div class="capr${big ? ' big' : ''}"><span>${esc(label)}</span><div><div class="st">${bar(g, t)}</div>${big ? `<div class="small mut" style="font-weight:400;margin-top:4px">${order.filter(k => g[k]).map(k => k + ' ' + pc(g[k] / t, 0)).join(' · ')}</div>` : ''}</div></div>`;
+  let html = row('Your portfolio', cap.g, cap.t, true) + row('Nifty 50', bcap.g, bcap.t, false) + '<div style="height:12px"></div>';
+  for (const f of F) if (w[f.id]) { const g = group(Object.fromEntries(f.h.map(([i, p]) => [i, p])), 'cap'); html += row(f.name, g.g, g.t, false); }
+  $('#caps').innerHTML = html;
+}
+
+function renderHeat(w) {
+  const A = F.filter(f => w[f.id]);
+  const lab = f => esc(f.name.replace('Nippon India', 'Nippon').replace('Parag Parikh', 'PPFAS'));
+  const n = A.length;
+  const $h = $('#heat'); $h.style.gridTemplateColumns = `150px repeat(${n}, minmax(40px,1fr))`; $h.style.minWidth = (150 + n * 42) + 'px';
+  let html = '<div class="lab"></div>' + A.map(f => `<div class="col">${lab(f)}</div>`).join('');
+  let best = null;
+  for (const a of A) {
+    html += `<div class="lab">${lab(a)}</div>`;
+    for (const b of A) {
+      if (a === b) { html += '<div class="d">–</div>'; continue; }
+      const o = overlap(a, b).o; if (!best || o > best[2]) best = [a.id, b.id, o];
+      const t = Math.min(1, o / 0.7);
+      html += `<div class="c${pairSel && pairSel[0] === a.id && pairSel[1] === b.id ? ' on' : ''}" role="button" tabindex="0" data-a="${a.id}" data-b="${b.id}" aria-label="${lab(a)} and ${lab(b)}: ${pc(o, 0)} overlap" style="background:color-mix(in srgb,var(--blue) ${(t * 100).toFixed(0)}%,var(--soft));color:${t > 0.5 ? '#fff' : 'var(--ink)'}">${Math.round(o * 100)}</div>`;
+    }
+  }
+  $h.innerHTML = html;
+  if (!pairSel || !A.find(f => f.id === pairSel[0]) || !A.find(f => f.id === pairSel[1])) pairSel = best ? [best[0], best[1]] : null;
+  $h.querySelectorAll('.c').forEach(el => {
+    const go = () => { pairSel = [el.dataset.a, el.dataset.b]; renderHeat(w); };
+    el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  renderPair();
+}
+function renderPair() {
+  if (!pairSel) { $('#pair').innerHTML = '<p>Add a second fund to compare overlap.</p>'; return; }
+  const a = F.find(f => f.id === pairSel[0]), b = F.find(f => f.id === pairSel[1]); const {o, common} = overlap(a, b);
+  $('#pair').innerHTML = `<h3>${esc(a.name)} × ${esc(b.name)}</h3><big>${pc(o, 0)}</big><div class="mut">overlap · ${common.length} stocks in common, out of ${a.h.length} and ${b.h.length}</div>
+   <ul>${common.slice(0, 8).map(([i, x, y]) => `<li><span>${esc(short(S[i].name))}</span><span class="mut">${x.toFixed(1)}% · ${y.toFixed(1)}%</span></li>`).join('')}</ul>
+   <p class="small mut" style="margin:10px 0 0">Weights in each fund, in the order named above. Biggest shared positions first.</p>`;
+}
+
+function renderPerf(w, v, b, ps, bs, sip, bsip) {
+  $('#prk').innerHTML = [
+    [pc(ps.cagr5), '5-year CAGR, portfolio', pc(bs.cagr5) + ' Nifty 50'],
+    [pc(sip.x), '5-year SIP XIRR', lakh(sip.value) + ' from ' + lakh(sip.invested) + ' at ₹10,000 a month'],
+    [pc(ps.vol), 'Volatility, 3 years', pc(bs.vol) + ' Nifty 50 · beta ' + ps.beta.toFixed(2)],
+    [pc(ps.mdd), 'Worst fall, 5 years', pc(bs.mdd) + ' Nifty 50'],
+  ].map(([a, l, s]) => `<div><b>${a}</b><span>${l}<br>${s}</span></div>`).join('');
+  drawChart(v, b);
+  const cols = [['name', 'Fund'], ['cagr1', '1Y'], ['cagr3', '3Y'], ['cagr5', '5Y'], ['sip', 'SIP XIRR 5Y'], ['vol', 'Volatility'], ['beta', 'Beta'], ['sharpe', 'Sharpe'], ['alpha', 'Alpha'], ['mdd', 'Max fall'], ['dc', 'Down capture']];
+  const row = f => ({name: f.name, cagr1: f.m.cagr1, cagr3: f.m.cagr3, cagr5: f.m.cagr5, sip: f.m.sip_xirr5, vol: f.r.vol, beta: f.r.beta, sharpe: f.r.sharpe, alpha: f.r.alpha, mdd: f.r.mdd, dc: f.r.down_capture, id: f.id});
+  let rows = F.filter(f => w[f.id]).map(row);
+  rows.sort((x, y) => sortKey === 'name' ? sortDir * x.name.localeCompare(y.name) : sortDir * ((x[sortKey] ?? -9) - (y[sortKey] ?? -9)));
+  const bm = row({name: 'Nifty 50', m: D.bench.m, r: D.bench.r});
+  const pr = {name: 'Your portfolio', cagr1: ps.cagr1, cagr3: ps.cagr3, cagr5: ps.cagr5, sip: sip.x, vol: ps.vol, beta: ps.beta, sharpe: ps.sharpe, alpha: ps.alpha, mdd: ps.mdd, dc: null};
+  const cell = (k, r) => {
+    const val = r[k]; if (k === 'name') return `<td>${esc(val)}</td>`;
+    if (k === 'beta' || k === 'sharpe') return `<td>${val == null ? '–' : val.toFixed(2)}</td>`;
+    const beat = ['cagr1', 'cagr3', 'cagr5', 'sip'].includes(k) && r !== bm && val != null ? (val > bm[k] ? 'pos' : 'neg') : (k === 'alpha' && r !== bm && val != null ? (val >= 0 ? 'pos' : 'neg') : '');
+    return `<td class="${beat}">${pc(val)}</td>`;
+  };
+  $('#tPerf thead tr').innerHTML = cols.map(([k, l]) => `<th class="s${k === sortKey ? ' on' : ''}" data-k="${k}" tabindex="0" aria-sort="${k === sortKey ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}">${l}${k === sortKey ? (sortDir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('');
+  $('#tPerf tbody').innerHTML = [`<tr class="port">${cols.map(([k]) => cell(k, pr)).join('')}</tr>`, `<tr class="bm">${cols.map(([k]) => cell(k, bm)).join('')}</tr>`, ...rows.map(r => `<tr>${cols.map(([k]) => cell(k, r)).join('')}</tr>`)].join('');
+  $('#tPerf thead').querySelectorAll('th').forEach(th => { const go = () => { const k = th.dataset.k; if (k === sortKey) sortDir *= -1; else { sortKey = k; sortDir = k === 'name' ? 1 : -1; } renderPerf(w, v, b, ps, bs, sip, bsip); }; th.addEventListener('click', go); th.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
+}
+
+let chartData = null;
+function drawChart(v, b) {
+  if (v) chartData = [v, b];
+  if (!chartData) return;
+  [v, b] = chartData;
+  const svg = $('#chart'), W = svg.clientWidth || 700, H = 300, L = 44, R = 92, T = 14, B = 28;
+  const all = [...v, ...b].map(x => x * 100), lo = Math.floor(Math.min(...all) / 20) * 20, hi = Math.ceil(Math.max(...all) / 20) * 20;
+  const X = i => L + i / (v.length - 1) * (W - L - R), Y = y => T + (hi - y) / (hi - lo) * (H - T - B);
+  const path = a => a.map((y, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(y * 100).toFixed(1)).join('');
+  let g = '';
+  for (let y = lo; y <= hi; y += 20) g += `<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(y) + 4}" text-anchor="end">${y}</text>`;
+  let yr = ''; for (let i = 0; i < dates.length; i++) if (i === 0 || dates[i].slice(0, 4) !== dates[i - 1].slice(0, 4)) { if (i > 0) yr += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${dates[i].slice(0, 4)}</text>`; }
+  const ly = Y(v[v.length - 1] * 100), lb = Y(b[b.length - 1] * 100), sep = Math.abs(ly - lb) < 18 ? (ly < lb ? -9 : 9) : 0;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g + yr + `<path d="${path(b)}" fill="none" stroke="var(--mut)" stroke-width="2"/><path d="${path(v)}" fill="none" stroke="var(--blue)" stroke-width="3"/>
+   <text x="${W - R + 8}" y="${ly + 4 + sep}" style="fill:var(--blue);font-weight:800">₹${Math.round(v[v.length - 1] * 100)}</text><text x="${W - R + 8}" y="${lb + 4 - sep}">₹${Math.round(b[b.length - 1] * 100)} Nifty</text>`;
+}
+const ro = new ResizeObserver(() => drawChart()); ro.observe($('#chart'));
+
+/* ---------- boot ---------- */
+async function boot() {
+  const res = await fetch('data.json');
+  const reader = res.body.getReader(); let got = 0, chunks = [];
+  for (;;) { const {done, value} = await reader.read(); if (done) break; chunks.push(value); got += value.length; $('#kpis').innerHTML = `<div><b>${Math.round(got / 1024)} KB</b><span>of fund data loaded</span></div>`; }
+  D = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+  S = D.stocks; F = D.funds;
+  const saved = loadSaved();
+  amt = saved && F.every(f => typeof saved[f.id] === 'number') ? saved : PRESETS.pEqual();
+  prepNav();
+  $('#navd').textContent = new Date(D.as_of_nav + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'});
+  $('#rf').textContent = pc(D.rf, 0);
+  renderFunds(); update();
+  for (const id of Object.keys(PRESETS)) $('#' + id).addEventListener('click', () => { amt = PRESETS[id](); save(); update(); });
+  $('#q').addEventListener('input', () => { const {w, tot} = weights(); const {agg, by} = lookThrough(w); renderExposure(agg, by, tot, Object.values(agg).reduce((a, x) => a + x, 0)); });
+  $('#capf').addEventListener('change', () => $('#q').dispatchEvent(new Event('input')));
+  $('#more').addEventListener('click', () => { showAll = !showAll; $('#q').dispatchEvent(new Event('input')); });
+}
+boot().catch(e => { $('#kpis').innerHTML = `<div><b>Could not load data</b><span>${esc(e.message)}</span></div>`; });
+}
+</script>
+</body>
+</html>

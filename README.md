@@ -72,4 +72,4 @@ I chose the ten funds and the scope, and used Claude as an agent for the rest of
 - Past returns do not predict future ones. This is analysis, not investment advice.
 
 ---
-Built by Manan · [LinkedIn](https://www.linkedin.com/in/mananranka/)
+Built by Manan Ranka · [LinkedIn](https://www.linkedin.com/in/mananranka/)

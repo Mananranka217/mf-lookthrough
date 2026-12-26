@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mutual fund look-through</title>
+<title>Sample report: mutual fund look-through</title>
 <meta name="claude:search" content="An interactive look-through analyzer for ten Indian equity mutual funds. Enter how much is invested in each fund to see the combined stock-wise exposure, sector and market-cap splits, fund-to-fund overlap, returns, SIP XIRR and risk against the Nifty 50. Built from fund houses' monthly portfolio disclosures and AMFI data; works like a portfolio X-ray or overlap checker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,15 +26,17 @@ button,input,select{font:inherit;font-size:16px;color:inherit}button{min-height:
 <body>
 
 <style>
+.top .go{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;margin-top:22px;border-radius:999px;background:#fff;color:#0a3fb8;font-weight:600;text-decoration:none}.top .go:hover{background:#e6eeff}.top .go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .top{background:var(--blue);color:var(--onblue)}.top .kick{font-weight:600;opacity:.85;margin-bottom:14px}
 .top h1{font-size:clamp(32px,5vw,52px);max-width:22ch}.top .sub{margin-top:16px;font-size:17px;opacity:.92;max-width:62ch}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1px;background:rgba(255,255,255,.25);margin-top:32px;border-radius:14px;overflow:hidden}
 .kpis div{background:var(--blue);padding:16px 18px}.kpis b{display:block;font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.1}.kpis span{font-size:14px;opacity:.88}
 </style>
 <header class="band top"><div class="in">
-  <div class="kick">Mutual fund look-through analyzer · holdings as on 30 Nov 2026</div>
+  <div class="kick">Sample report · ten funds · holdings as on 30 Nov 2026</div>
   <h1 id="headline">Ten funds, 494 stocks, and nearly a quarter of the money in just ten of them</h1>
   <p class="sub" id="subline">This tool looks through ten funds to the stocks they hold, weighted by how much you put in each. Change the amounts below and every number on the page updates.</p>
+  <a class="go" href="app/">Check your own funds</a>
   <div class="kpis" id="kpis"><div><b>…</b><span>Loading fund data</span></div></div>
 </div></header>
 
@@ -356,7 +358,7 @@ function renderExposure(agg, by, tot, eq) {
     const s = S[i], h = by[i].length;
     return `<tr><td class="nm"><b>${esc(short(s.name))}</b><div class="small mut">${esc(s.industry)}</div></td><td><span class="pill">${esc(s.cap)}</span></td><td>${esc(s.sector)}</td>
     <td title="${esc(by[i].map(id => F.find(f => f.id === id).name).join(', '))}"><span class="dots">${'<b>●</b>'.repeat(h)}${'●'.repeat(Math.max(0, active - h))}</span> ${h}/${active}</td>
-    <td class="w"><div class="wb"><i style="width:${(p / scale * 70).toFixed(1)}%"></i>${bw[i] ? `<s style="width:${(bw[i] / scale * 70).toFixed(1)}%"></s>` : ''}<span>${pc(p, 2)}</span></div></td><td>${rs(p * tot)}</td><td>${bw[i] ? pc(bw[i], 2) : '–'}</td></tr>`;
+    <td class="w"><div class="wb"><i style="width:${(p / scale * 70).toFixed(1)}%"></i>${bw[i] ? `<s style="width:${(bw[i] / scale * 70).toFixed(1)}%;margin-left:calc(-${(p / scale * 70).toFixed(1)}% - 8px)"></s>` : ''}<span${bw[i] && p > bw[i] ? ` style="margin-left:${((p - bw[i]) / scale * 70).toFixed(1)}%"` : ''}>${pc(p, 2)}</span></div></td><td>${rs(p * tot)}</td><td>${bw[i] ? pc(bw[i], 2) : '–'}</td></tr>`;
   }).join('') || '<tr><td colspan="7">No stock matches.</td></tr>';
   $('#more').textContent = showAll ? 'Show top 25' : 'Show all ' + Object.keys(agg).length;
   $('#expfoot').textContent = `${n} stock${n === 1 ? '' : 's'} listed${!showAll && !q && n > 25 ? ', top 25 shown' : ''}. Equity adds up to ${pc(eq, 1)} of the portfolio; the other ${pc(1 - eq, 1)} is cash, debt, arbitrage and REITs inside the funds.`;

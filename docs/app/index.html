@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Portfolio look-through</title>
+<title>Mutual fund look-through</title>
 <meta name="claude:search" content="A mutual fund portfolio X-ray for Indian investors. Add funds by search, upload a CAMS or KFintech CAS statement, or import a CSV from an investing app, and see the stocks you really own, sector and market-cap splits, fund overlap, returns, your actual XIRR and risk against the Nifty 50. Statements are read in the browser and never uploaded.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,15 +31,17 @@ input[type=text],input[type=search],input[type=password]{min-height:44px;border:
 <body>
 
 <style>
+.top .go{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;margin-top:22px;border-radius:999px;background:#fff;color:#0a3fb8;font-weight:600;text-decoration:none}.top .go:hover{background:#e6eeff}.top .go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .top{background:var(--blue);color:var(--onblue)}.top .kick{font-weight:600;opacity:.88;margin-bottom:14px}.top .kick a{color:inherit}
 .top h1{font-size:clamp(32px,5vw,52px);max-width:22ch}.top .sub{margin-top:16px;font-size:17px;opacity:.92;max-width:64ch}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1px;background:rgba(255,255,255,.25);margin-top:30px;border-radius:14px;overflow:hidden}
 .kpis div{background:var(--blue);padding:16px 18px}.kpis b{display:block;font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.1}.kpis span{font-size:14px;opacity:.88}
 </style>
 <header class="band top"><div class="in">
-  <div class="kick">Portfolio look-through · <a href="../">the 10-fund case study</a></div>
+  <div class="kick">Mutual fund look-through</div>
   <h1 id="headline">See what your mutual funds actually own</h1>
   <p class="sub">Add your funds, upload your CAS statement, or import a CSV from your investing app. Statements are read inside your browser and are never uploaded anywhere.</p>
+  <a class="go" href="../">See a sample report</a>
   <div class="kpis" id="kpis"><div><b>…</b><span>Loading fund data</span></div></div>
 </div></header>
 
@@ -119,7 +121,7 @@ td.nm{white-space:normal;min-width:180px}
 .pos{color:var(--green)}.neg{color:var(--red)}tr.port td{font-weight:800;background:var(--soft)}tr.bm td{font-weight:600;color:var(--mut)}
 </style>
 <div id="out" class="empty">
-  <section class="band emptymsg"><div class="in"><p class="mut">Add at least one fund above to see the analysis. Or load the sample portfolio to look around first.</p></div></section>
+  <section class="band emptymsg"><div class="in"><p class="mut">Add at least one fund above to see the analysis. Or press Load a sample portfolio to look around first.</p></div></section>
 
   <section class="band" style="background:var(--soft)"><div class="in two" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)">
     <div><h2>What the look-through covers</h2>
@@ -520,7 +522,7 @@ function renderExposure(A, eq) {
   const shown = showAll || q ? rows : rows.slice(0, 25); const scale = Math.max(max, ...shown.map(([i]) => bw[i] || 0));
   const nCov = new Set(A.funds.filter(f => f.s && f.s.h).map(f => f.s.n)).size;
   $('#tExp tbody').innerHTML = shown.map(([i, p]) => { const s = SI(i); return `<tr><td class="nm"><b>${esc(short(s[0]))}</b><div class="small mut">${esc(s[3])}</div></td><td><span class="pill">${esc(s[1])}</span></td><td>${esc(s[2])}</td><td title="${esc([...A.by[i]].join(', ') + (A.dir.has(i) ? (A.by[i].size ? ', ' : '') + 'held directly' : ''))}">${A.by[i].size}/${nCov}${A.dir.has(i) ? ' + direct' : ''}</td>
-    <td class="w"><div class="wb"><i style="width:${(p / scale * 70).toFixed(1)}%"></i>${bw[i] ? `<s style="width:${(bw[i] / scale * 70).toFixed(1)}%"></s>` : ''}<span>${pc(p, 2)}</span></div></td><td>${rs(p * A.tot)}</td><td>${bw[i] ? pc(bw[i], 2) : '–'}</td></tr>`; }).join('') || '<tr><td colspan="7">No stocks to show.</td></tr>';
+    <td class="w"><div class="wb"><i style="width:${(p / scale * 70).toFixed(1)}%"></i>${bw[i] ? `<s style="width:${(bw[i] / scale * 70).toFixed(1)}%;margin-left:calc(-${(p / scale * 70).toFixed(1)}% - 8px)"></s>` : ''}<span${bw[i] && p > bw[i] ? ` style="margin-left:${((p - bw[i]) / scale * 70).toFixed(1)}%"` : ''}>${pc(p, 2)}</span></div></td><td>${rs(p * A.tot)}</td><td>${bw[i] ? pc(bw[i], 2) : '–'}</td></tr>`; }).join('') || '<tr><td colspan="7">No stocks to show.</td></tr>';
   $('#more').textContent = showAll ? 'Show top 25' : 'Show all ' + Object.keys(A.agg).length;
   $('#expfoot').textContent = `Equity seen through the funds adds up to ${pc(eq)} of your portfolio. The rest is cash, debt and arbitrage inside funds, debt funds, and funds without holdings data.`;
 }

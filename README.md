@@ -1,26 +1,23 @@
-# Mutual fund look-through analyzer
+# Mutual fund look-through
 
-Ten mutual funds can look like broad diversification. This tool looks through them to the stocks they actually hold, weighted by how much you put in each fund.
+See which companies your mutual funds really own. Owning many funds can feel safe, but they often hold the same few stocks. This tool opens up your funds and adds it all together, weighted by your own money.
 
-**Live tool:** https://mananranka217.github.io/mf-lookthrough/ (served from the `docs/` folder)
+**[Open the tool](https://mananranka217.github.io/mf-lookthrough/app/)** · [See a sample report](https://mananranka217.github.io/mf-lookthrough/)
 
-Enter an amount for each fund and the page recalculates:
+[![The stocks inside ten funds, with how many funds hold each one](media/tool.jpg)](https://mananranka217.github.io/mf-lookthrough/app/)
 
-- **Combined stock-wise exposure** across all funds, with how many funds hold each stock
-- **Sector and market-cap cuts** against the Nifty 50, using SEBI's large / mid / small definitions
-- **Fund overlap** for every pair of funds, with the shared stocks behind each number
-- **Returns, SIP XIRR and risk** against the benchmark: CAGR, volatility, beta, Sharpe, alpha, max drawdown and down capture
+## Check your own funds
 
-## Analyze your own portfolio
-
-**https://mananranka217.github.io/mf-lookthrough/app/** works for any Indian mutual fund portfolio. Add funds in one of three ways:
+Add funds in one of three ways:
 
 - **Search and add:** any of the 9,790 open-ended schemes on AMFI, with an amount for each.
 - **Upload a CAS statement:** the Consolidated Account Statement PDF from CAMS or KFintech, with its password. The page reads it with pdf.js inside your browser; nothing is uploaded. It picks up every fund, the units held and the transactions, then computes your actual XIRR from those transactions.
 - **Import a CSV:** an export from Groww, Zerodha Coin, Kuvera or a spreadsheet, with a fund name or ISIN column and a value column.
 
-It also shows:
+It shows:
 
+- **Every stock you own through your funds**, and how many funds hold each one.
+- **Sectors, market caps and fund overlap**, plus your returns and risk.
 - **What your funds cost:** each fund's expense ratio (AMFI's monthly TER disclosure), the rupees paid a year, and the saving from moving Regular plans to Direct.
 - **What your funds bought and sold:** this month's holdings against last month's, with your money held constant, so the changes are the fund managers' decisions.
 - **Shares you hold directly:** add shares by search or a broker CSV, so the look-through shows total exposure (fund plus direct).
@@ -39,9 +36,9 @@ Coverage: stock-level holdings for every scheme of PPFAS, Nippon India, DSP, Tat
 
 If a source is down or changes its format, the job keeps the previous data and notes it in the run summary. Changed data is committed and the site rebuilds.
 
-## What it finds
+## The sample report
 
-These figures assume ₹1 lakh in each of the ten funds. Holdings are as on 30 Nov 2026 and NAVs run to 10 Dec 2026.
+[The sample](https://mananranka217.github.io/mf-lookthrough/) runs the same idea on ten well-known funds. Change the amount in each fund and every number updates. These figures assume ₹1 lakh in each of the ten funds. Holdings are as on 30 Nov 2026 and NAVs run to 10 Dec 2026.
 
 | Finding | Number |
 | --- | --- |
@@ -54,16 +51,16 @@ These figures assume ₹1 lakh in each of the ten funds. Holdings are as on 30 N
 | 5-year SIP XIRR, portfolio vs Nifty 50 | 12.8% vs 9.0% |
 | Worst fall over 5 years, portfolio vs Nifty 50 | −18.4% vs −15.9% |
 
-## Funds covered
-
-Parag Parikh Flexi Cap, Nippon India Large Cap, Tata Large Cap, DSP Large & Mid Cap, Nippon India Growth Mid Cap, DSP Midcap, Nippon India Small Cap, Tata Small Cap, Nippon India Multi Cap and Tata Digital India. All are Direct plans with the Growth option.
+**Funds in the sample:** Parag Parikh Flexi Cap, Nippon India Large Cap, Tata Large Cap, DSP Large & Mid Cap, Nippon India Growth Mid Cap, DSP Midcap, Nippon India Small Cap, Tata Small Cap, Nippon India Multi Cap and Tata Digital India. All are Direct plans with the Growth option.
 
 ## How it works
+
+`docs/app/index.html` is the tool. It runs fully in your browser, on data built by `scripts/build_universe.py`. The sample report has its own steps:
 
 1. `scripts/fetch_data.sh` downloads the official sources: the fund houses' monthly portfolio workbooks, AMFI's market-cap list and AMFI NAV history.
 2. `scripts/parse_holdings.py` reads four different workbook layouts. It finds each header row by its ISIN column, keeps equity lines by ISIN type and normalises weights to % of net assets.
 3. `scripts/analyze.py` joins holdings on ISIN and tags each stock with its AMFI market-cap class. Where an ISIN changed after a stock split, it matches by name instead. It then groups AMFI industries into 12 sectors and computes every return and risk metric. The output is written to `docs/data.json`.
-4. `docs/index.html` is a single page with no build step. The look-through, overlap, portfolio returns and XIRR are recomputed in the browser whenever an amount changes.
+4. `docs/index.html` is the sample report, a single page with no build step. The look-through, overlap, portfolio returns and XIRR are recomputed in the browser whenever an amount changes.
 
 To run it yourself:
 
@@ -72,7 +69,7 @@ pip install -r requirements.txt
 bash scripts/fetch_data.sh
 python3 scripts/parse_holdings.py
 python3 scripts/analyze.py
-python3 -m http.server -d docs 8000   # then open http://localhost:8000
+python3 -m http.server -d docs 8000   # the tool is at http://localhost:8000/app/
 ```
 
 ## Definitions
@@ -85,7 +82,7 @@ python3 -m http.server -d docs 8000   # then open http://localhost:8000
 
 ## How AI was used
 
-I chose the ten funds and the scope, and used Claude as an agent for the rest of the pipeline: sourcing the files, writing the parser, the analysis and the page. Every result was checked:
+I chose the scope and the sample funds, and used Claude as an agent for the rest of the pipeline: sourcing the files, writing the parser, the analysis and the page. Every result was checked:
 
 - The Nifty 50 index fund's holdings sum to 100%.
 - A spot weight matches the raw fund-house file.
